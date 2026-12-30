@@ -279,7 +279,18 @@
     }
   }
   async function api(path) {
-    const r = await fetch("/api/" + path);
+    const snapshot = window.snapshot;
+    if (
+      snapshot &&
+      (!snapshot.updated ||
+        path.startsWith("search") ||
+        (path.startsWith("movie/") &&
+          !snapshot.ids.includes(Number(path.slice(6)))))
+    )
+      throw Error("Local search");
+    const r = await fetch(
+      snapshot ? "./api/" + path + ".json" : "/api/" + path,
+    );
     if (!r.ok) throw Error("Unavailable");
     return r.json();
   }
@@ -521,7 +532,9 @@
     const current = Object.keys(live).length;
     $("#status").textContent =
       current === 4
-        ? "Live TMDB collections"
+        ? window.snapshot
+          ? "TMDB updated " + new Date(window.snapshot.updated).toLocaleString()
+          : "Live TMDB collections"
         : current
           ? "Some collections use the local catalog"
           : "Local catalog · Live collections unavailable";

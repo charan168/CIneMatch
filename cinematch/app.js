@@ -339,9 +339,17 @@
     show(`<form id="authForm"><h2>${signup ? "Create account" : "Sign in"}</h2>${signup ? '<label>Display name<input name="name" maxlength="32" required autocomplete="nickname"></label>' : ""}
     <label>Email<input name="email" type="email" required autocomplete="email"></label>
     <label>Password<input name="password" type="password" minlength="8" required autocomplete="${signup ? "new-password" : "current-password"}"></label>
-    ${signup ? "<small>Email confirmation is required. Public registration is awaiting mail setup.</small>" : ""}
+    ${signup ? "<small>Email confirmation is required. We'll email you a verification code.</small>" : ""}
     <button class="btn primary">${signup ? "Create account" : "Sign in"}</button><output role="status"></output>
     <button type="button" id="toggle">${signup ? "Already registered? Sign in" : "Create account"}</button><button type="button" id="local">Browser profiles</button></form>`);
+    if (!signup) {
+      $("#toggle").insertAdjacentHTML(
+        "afterend",
+        '<button type="button" id="haveCode">Enter verification code</button>',
+      );
+      $("#haveCode").onclick = () =>
+        verifyEmail($("#authForm input[name=email]").value);
+    }
     $("#toggle").onclick = () => account(!signup);
     $("#local").onclick = profileMenu;
     $("#authForm").onsubmit = async (e) => {
@@ -363,6 +371,10 @@
               },
             })
           : await db.auth.signInWithPassword(credentials);
+        if ((signup && !error) || error?.code === "email_not_confirmed") {
+          verifyEmail(credentials.email);
+          return;
+        }
         f.querySelector("output").textContent = error
           ? error.message
           : signup
@@ -375,6 +387,43 @@
         f.querySelector(".primary").disabled = false;
       }
     };
+  }
+  function verifyEmail(email) {
+    show(
+      `<form id="verifyForm"><h2>Verify your email</h2><p>Enter the code from CineMatch. Check spam if it hasn’t arrived.</p><label>Email<input type="email" name="email" autocomplete="email" required value="${esc(email)}"></label><label>Verification code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" required></label><button class="btn primary">Verify email</button><output role="status"></output><button type="button" id="sendAgain">Resend code</button><button type="button" id="returnLogin">Back to sign in</button></form>`,
+    );
+    const form = $("#verifyForm");
+    $("#returnLogin").onclick = () => account();
+    async function submit(resend) {
+      if (!form.elements.email.reportValidity()) return;
+      const address = form.elements.email.value.trim();
+      const output = form.querySelector("output");
+      const button = resend ? $("#sendAgain") : form.querySelector(".primary");
+      button.disabled = true;
+      try {
+        const { error } = resend
+          ? await db.auth.resend({ type: "signup", email: address })
+          : await db.auth.verifyOtp({
+              type: "email",
+              email: address,
+              token: form.elements.code.value.trim(),
+            });
+        output.textContent = error
+          ? error.message
+          : resend
+            ? "Check your inbox for the latest code."
+            : "Verified";
+      } catch {
+        output.textContent = "Could not connect. Try again.";
+      } finally {
+        button.disabled = false;
+      }
+    }
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      submit(false);
+    };
+    $("#sendAgain").onclick = () => submit(true);
   }
   async function reviews(m) {
     const box = $("#community");
@@ -422,16 +471,14 @@
         e.preventDefault();
         const f = new FormData(e.target);
         run(
-          db
-            .from("reviews")
-            .upsert({
-              owner: user.id,
-              movie: m.tmdb,
-              author: f.get("author").trim(),
-              body: f.get("body").trim(),
-              rating: Number(f.get("rating")) || null,
-              posted: new Date().toISOString(),
-            }),
+          db.from("reviews").upsert({
+            owner: user.id,
+            movie: m.tmdb,
+            author: f.get("author").trim(),
+            body: f.get("body").trim(),
+            rating: Number(f.get("rating")) || null,
+            posted: new Date().toISOString(),
+          }),
         );
       };
     };

@@ -10,7 +10,7 @@ Search movies and actors, explore new releases in India, and build a personal wa
 
 Open [Interstellar](https://charan168.github.io/movie-recommendation-system/#movie/157336) or [Hi Nanna](https://charan168.github.io/movie-recommendation-system/#movie/1068452) for a full film page. Share the link, see credits, change the watch region, and explore recommendations based on that film.
 
-Choose **Sign in** for a Supabase account or **Browser profiles** for a device-only diary. Email verification is required. Registration for people outside the Supabase team depends on custom SMTP being connected. Signed-in libraries sync when saved and load at sign-in or refresh. Local profiles stay separate.
+Choose **Sign in** for a Supabase account or **Browser profiles** for a device-only diary. Email verification is required. Enter the one-time code delivered by Brevo to verify your email. Signed-in libraries sync when saved and load at sign-in or refresh. Local profiles stay separate.
 
 **Community reviews** are public. Signed-in members can publish, edit and remove their own reviews. Diary entries are never automatically published.
 

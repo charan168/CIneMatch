@@ -150,7 +150,7 @@
       (url
         ? "watch?v=" + url
         : "results?search_query=" +
-          encodeURIComponent(m.t + " " + m.y + " official trailer")) +
+          encodeURIComponent(m.t + " " + esc(m.y) + " official trailer")) +
       '"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 2L21 12 4 22Z"/></svg>' +
       (url ? "Watch Trailer" : "Find Trailer") +
       '</a><button class="btn" data-save="' +
@@ -166,7 +166,7 @@
       "<span>★ " +
       (m.r ? m.r.toFixed(1) : "NR") +
       "</span>　•　" +
-      m.y +
+      esc(m.y) +
       "　•　" +
       (m.minutes
         ? Math.floor(m.minutes / 60) + "h " + (m.minutes % 60) + "m　•　"
@@ -278,16 +278,146 @@
       );
     }
   }
+  // Pages has no runtime server. Fetch only the compressed shards needed for this query.
+  const library = window.snapshot
+    ? fetch("./library/info.json")
+        .then((r) => r.json())
+        .catch(() => null)
+    : null;
+  const cache = new Map();
+  const normal = (s) =>
+    s
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/\p{M}/gu, "")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim();
+  async function shard(id) {
+    const info = await library;
+    if (!info) return [];
+    if (!cache.has(id)) {
+      if (cache.size >= 10) cache.delete(cache.keys().next().value);
+      cache.set(
+        id,
+        fetch("./library/" + id + ".gz?v=" + info.version)
+          .then(async (r) => {
+            if (!r.ok) throw Error("Unavailable");
+            const data = await r.arrayBuffer();
+            if (new Uint8Array(data)[0] === 91)
+              return JSON.parse(new TextDecoder().decode(data));
+            return new Response(
+              new Blob([data])
+                .stream()
+                .pipeThrough(new DecompressionStream("gzip")),
+            ).json();
+          })
+          .catch((e) => {
+            cache.delete(id);
+            throw e;
+          }),
+      );
+    }
+    return cache.get(id);
+  }
+  function convert([
+    id,
+    title,
+    original_title,
+    release_date,
+    vote_average,
+    vote_count,
+    original_language,
+    poster_path,
+    genreText,
+    runtime,
+    keywords,
+    overview,
+  ]) {
+    return {
+      id,
+      title,
+      original_title,
+      release_date,
+      vote_average,
+      vote_count,
+      original_language,
+      poster_path,
+      genres: genreText
+        .split(", ")
+        .filter(Boolean)
+        .map((name) => ({ name })),
+      runtime,
+      keywords: keywords
+        ? { keywords: keywords.split(", ").map((name) => ({ name })) }
+        : undefined,
+      overview,
+      indexed: true,
+    };
+  }
+  async function indexedSearch(q, page) {
+    const info = await library;
+    if (!info) throw Error("Index unavailable");
+    const term = normal(q),
+      words = term.split(" "),
+      longest = (
+        words.length > 1 && /^\d{4}$/.test(words.at(-1))
+          ? words.slice(0, -1)
+          : words
+      ).reduce((a, b) => (a.length >= b.length ? a : b));
+    const chars = Array.from(longest);
+    const key = chars.length
+      ? (chars[0].codePointAt(0) * 31 + (chars[1]?.codePointAt(0) || 0)) % 1024
+      : 0;
+    const rows = info.keys.includes(key) ? await shard("s" + key) : [];
+    const matches = [];
+    for (const row of rows) {
+      const title = normal(row[1]),
+        alt = normal(row[2]);
+      const text = title + " " + alt + " " + row[3];
+      if (term ? words.every((w) => text.includes(w)) : row[1] === q)
+        matches.push({
+          row,
+          priority:
+            title === term || alt === term
+              ? 3
+              : title.startsWith(term) || alt.startsWith(term)
+                ? 2
+                : 1,
+        });
+    }
+    matches.sort((a, b) => b.priority - a.priority || b.row[5] - a.row[5]);
+    return {
+      results: matches
+        .slice((page - 1) * 40, page * 40)
+        .map((x) => convert(x.row)),
+      total_pages: Math.ceil(matches.length / 40),
+    };
+  }
+  async function indexedMovie(id) {
+    const row = (await shard("d" + (id % 2048))).find((v) => v[0] === id);
+    if (!row) throw Error("Missing detail");
+    const result = convert(row);
+    if ((await library).languages.includes(row[6])) {
+      const pool = await shard(row[6]);
+      for (const candidate of pool)
+        if (!byTMDB.has(candidate[0])) merge(convert(candidate));
+    }
+    return result;
+  }
+
   async function api(path) {
     const snapshot = window.snapshot;
+    if (snapshot && path.startsWith("search?")) {
+      const params = new URLSearchParams(path.split("?")[1]);
+      return indexedSearch(params.get("q"), Number(params.get("page") || 1));
+    }
     if (
       snapshot &&
-      (!snapshot.updated ||
-        path.startsWith("search") ||
-        (path.startsWith("movie/") &&
-          !snapshot.ids.includes(Number(path.slice(6)))))
+      path.startsWith("movie/") &&
+      !snapshot.ids.includes(Number(path.slice(6)))
     )
-      throw Error("Local search");
+      return indexedMovie(Number(path.slice(6)));
+    if (snapshot && !snapshot.updated) throw Error("Unavailable");
     const r = await fetch(
       snapshot ? "./api/" + path + ".json" : "/api/" + path,
     );
@@ -296,6 +426,7 @@
   }
   function merge(x) {
     let m = byTMDB.get(x.id);
+    if (x.indexed && m?.loaded) return m;
     if (!m) {
       m = { id: movies.length, tmdb: x.id, k: [], a: [], g: [], minutes: 0 };
       movies.push(m);
@@ -303,11 +434,12 @@
     }
     Object.assign(m, {
       t: x.title,
+      lang: x.original_language || m.lang,
       y: (x.release_date || "").slice(0, 4),
       r: x.vote_average || 0,
       votes: x.vote_count || 0,
-      d: x.overview || "",
-      live: true,
+      d: x.overview || m.d || "",
+      live: !x.indexed,
     });
     if (x.poster_path)
       m.poster = "https://image.tmdb.org/t/p/w500" + x.poster_path;
@@ -338,7 +470,10 @@
         api("movie/" + m.tmdb)
           .then((x) => {
             merge(x);
-            m.related = results(x.recommendations || { results: [] });
+            m.related = unique([
+              ...results(x.recommendations || { results: [] }),
+              ...results(x.similar || { results: [] }),
+            ]);
             m.loaded = true;
           })
           .catch(() => {})
@@ -429,7 +564,7 @@
       "</b><small><span>★ " +
       (m.r ? m.r.toFixed(1) : "NR") +
       "</span>　•　" +
-      m.y +
+      esc(m.y) +
       '</small></button><button class="mark ' +
       (on ? "active" : "") +
       '" aria-label="Watchlist for ' +
@@ -488,7 +623,7 @@
           return;
         }
         try {
-          for (const suffix of [" (" + m.y + " film)", " (film)", ""]) {
+          for (const suffix of [" (" + esc(m.y) + " film)", " (film)", ""]) {
             const res = await fetch(
               "https://en.wikipedia.org/api/rest_v1/page/summary/" +
                 encodeURIComponent((m.t + suffix).replaceAll(" ", "_")),
@@ -538,6 +673,9 @@
         : current
           ? "Some collections use the local catalog"
           : "Local catalog · Live collections unavailable";
+    if (window.snapshot && window.snapshot.count)
+      $("#status").textContent +=
+        " · " + window.snapshot.count.toLocaleString() + " indexed films";
     const lists = {
       "Now Playing in India": live.latest || [],
       "Recommended for You": rec.items,
@@ -614,6 +752,24 @@
         render();
       };
     }
+    if (blend)
+      main.insertAdjacentHTML(
+        "afterbegin",
+        '<button id="blendHint">Pick a second film to blend with ' +
+          esc(blend.t) +
+          " · Cancel ×</button>",
+      );
+    if (q && searchMessage)
+      main.insertAdjacentHTML(
+        "afterbegin",
+        '<div class="searchState">' + esc(searchMessage) + "</div>",
+      );
+    if (q && morePage < remotePages)
+      main.insertAdjacentHTML(
+        "beforeend",
+        '<button class="btn" id="searchMore">More title results</button>',
+      );
+    if (modal.open) observeDialog();
     main.querySelectorAll("img").forEach((img) => observer.observe(img));
   }
   function show(html) {
@@ -621,7 +777,152 @@
       '<button class="close" aria-label="Close">×</button>' + html;
     if (!modal.open) modal.showModal();
   }
+  let searchMessage = "",
+    blend = null,
+    filterGenre = "",
+    filterLang = "",
+    omitWatched = true,
+    morePage = 1,
+    remotePages = 0;
+  const overlap = (a, b) => a.filter((v) => b.includes(v));
+  function similarity(source, m) {
+    const rank = source.related?.indexOf(m) ?? -1;
+    const common = overlap(source.g, m.g),
+      themes = overlap(source.k, m.k),
+      actors = overlap(source.a, m.a);
+    const language = source.lang && source.lang === m.lang;
+    const score =
+      (rank >= 0 ? 42 - Math.min(25, rank * 0.7) : 0) +
+      (30 * common.length) / Math.max(1, source.g.length, m.g.length) +
+      Math.min(24, themes.length * 9) +
+      Math.min(15, actors.length * 6) +
+      (language ? 12 : 0);
+    const reason = [
+      rank >= 0 ? "TMDB pick" : "",
+      ...themes.slice(0, 2),
+      ...actors.slice(0, 1),
+      ...common,
+      language && common.length
+        ? new Intl.DisplayNames(["en"], { type: "language" }).of(m.lang)
+        : "",
+    ]
+      .filter(Boolean)
+      .slice(0, 3)
+      .join(" · ");
+    return { score, reason };
+  }
+  function panel(m) {
+    const pair = blend && blend !== m ? blend : null;
+    const excluded = new Set(omitWatched ? [...recent, ...saved] : []);
+    const rows = movies
+      .filter((v) => v !== m && v !== pair && !excluded.has(v.id))
+      .map((v) => {
+        const a = similarity(m, v),
+          b = pair ? similarity(pair, v) : a;
+        const score =
+          Math.min(a.score, b.score) * 0.6 +
+          (a.score + b.score) * 0.2 +
+          v.r * Math.min(1, Math.log10(v.votes + 1) / 3) +
+          (v.poster ? 4 : 0);
+        return {
+          v,
+          score,
+          why: pair ? [a.reason, b.reason].join(" / ") : a.reason,
+          ok: a.reason && b.reason,
+        };
+      })
+      .filter((x) => x.ok)
+      .sort((a, b) => b.score - a.score);
+    function select(key, label, options, value) {
+      return (
+        '<select aria-label="' +
+        label +
+        '" data-filter="' +
+        key +
+        '"><option value="">' +
+        label +
+        "</option>" +
+        unique(options)
+          .sort()
+          .map(
+            (o) =>
+              "<option " +
+              (o === value ? "selected" : "") +
+              ' value="' +
+              esc(o) +
+              '">' +
+              esc(
+                key === "lang"
+                  ? new Intl.DisplayNames(["en"], { type: "language" }).of(o)
+                  : o,
+              ) +
+              "</option>",
+          )
+          .join("") +
+        "</select>"
+      );
+    }
+    const picks = rows
+      .filter(
+        ({ v }) =>
+          (!filterLang || v.lang === filterLang) &&
+          (!filterGenre || v.g.includes(filterGenre)),
+      )
+      .slice(0, 12);
+    return (
+      '<div class="related"><h3>' +
+      (pair
+        ? "Between " + esc(pair.t) + " and " + esc(m.t)
+        : "More like " + esc(m.t)) +
+      '</h3><div class="controls">' +
+      select(
+        "genre",
+        "All genres",
+        rows.flatMap((x) => x.v.g),
+        filterGenre,
+      ) +
+      select(
+        "lang",
+        "All languages",
+        rows.map((x) => x.v.lang),
+        filterLang,
+      ) +
+      '<button id="omit" aria-pressed="' +
+      omitWatched +
+      '">' +
+      (omitWatched ? "✓ " : "") +
+      'Hide saved & viewed</button><button id="blend">' +
+      (blend ? "Clear blend" : "Blend with another film") +
+      '</button></div><div class="similar">' +
+      (picks
+        .map(
+          ({ v, why }) =>
+            "<div>" + tile(v) + "<small>" + esc(why) + "</small></div>",
+        )
+        .join("") || "<p>No matches here. Try another filter or film.</p>") +
+      "</div></div>"
+    );
+  }
+  function observeDialog() {
+    modal.querySelectorAll("img").forEach((img) => observer.observe(img));
+  }
+  function refreshPanel() {
+    const m = movies[modal.dataset.movie];
+    modal.querySelector(".related").outerHTML = panel(m);
+    observeDialog();
+  }
+  modal.onchange = (e) => {
+    if (e.target.dataset.filter === "genre") filterGenre = e.target.value;
+    if (e.target.dataset.filter === "lang") filterLang = e.target.value;
+    refreshPanel();
+  };
+
   function details(m) {
+    if (modal.dataset.movie !== String(m.id)) {
+      filterGenre = filterLang = "";
+      modal.scrollTop = 0;
+    }
+
     recent = unique([m, ...recent.map((i) => movies[i])])
       .slice(0, 36)
       .map((v) => v.id);
@@ -639,11 +940,14 @@
         meta(m) +
         "<p>" +
         esc(m.d) +
-        "</p><p><span>Cast</span> " +
+        "</p><p>" +
+        (m.a.length ? "<span>Cast</span> " : "") +
         esc(m.a.slice(0, 5).join(", ")) +
         "</p>" +
-        actions(m),
+        actions(m) +
+        panel(m),
     );
+    observeDialog();
   }
   modal.onclose = () => {
     delete modal.dataset.movie;
@@ -653,6 +957,30 @@
     const b = e.target.closest("button,a");
     if (!b) return;
     const d = b.dataset;
+    if (b.id === "omit") {
+      omitWatched = !omitWatched;
+      refreshPanel();
+    }
+    if (b.id === "blendHint") {
+      blend = null;
+      render();
+    }
+    if (b.id === "blend") {
+      if (blend) {
+        blend = null;
+        refreshPanel();
+      } else {
+        blend = movies[modal.dataset.movie];
+        modal.close();
+        input.value = "";
+        render();
+        scrollTo(0, 0);
+        input.focus();
+      }
+    }
+    if (b.id === "searchMore")
+      loadTitles(input.value.trim(), queryVersion, morePage + 1);
+
     if (b.closest("header") && b.hash) {
       input.value = "";
       if (decodeURIComponent(b.hash.slice(1)) === route()) reset();
@@ -696,25 +1024,52 @@
     scrollTo(0, 0);
   }
   window.onhashchange = reset;
+  async function loadTitles(q, ver, page) {
+    try {
+      const data = await api(
+        "search?q=" + encodeURIComponent(q) + "&page=" + page,
+      );
+      if (queryVersion === ver && input.value.trim() === q) {
+        searchMessage = "";
+        morePage = page;
+        remotePages = data.total_pages || 1;
+        remoteResults = unique([
+          ...(page === 1 ? [] : remoteResults),
+          ...results(data),
+        ]);
+        limit = Math.max(limit, remoteResults.length);
+        render();
+      }
+    } catch {
+      if (queryVersion === ver) {
+        searchMessage =
+          "Showing local matches. The title index could not load.";
+        render();
+      }
+    }
+  }
   input.oninput = () => {
+    morePage = 1;
+    remotePages = 0;
     clearTimeout(timer);
     remoteResults = [];
     const ver = ++queryVersion,
       q = input.value.trim();
-    if (q.length >= 2)
-      timer = setTimeout(async () => {
-        try {
-          const data = await api("search?q=" + encodeURIComponent(q));
-          if (queryVersion === ver && input.value.trim() === q) {
-            remoteResults = results(data);
-            render();
-          }
-        } catch {}
-      }, 300);
+    searchMessage = q ? "Searching titles…" : "";
+    if (q.length)
+      timer = setTimeout(() => loadTitles(q, ver, 1), q.length < 4 ? 600 : 300);
     limit = 36;
     render();
     scrollTo(0, 0);
   };
   render();
+  if (library)
+    library.then((info) => {
+      if (info) {
+        window.snapshot.count = info.count;
+        input.placeholder = "Search " + info.count.toLocaleString() + " films…";
+        render();
+      }
+    });
   start();
 })();

@@ -16,7 +16,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -32,6 +32,10 @@ jobs:
       - run: node cinematch/build-pages.mjs
         env:
           TMDB_KEY: ${{ secrets.TMDB_KEY }}
+      - name: Build compressed multilingual title index
+        run: |
+          curl -fsSL --retry 3 'https://www.kaggle.com/api/v1/datasets/download/asaniczka/tmdb-movies-dataset-2023-930k-movies' -o "$RUNNER_TEMP/movies.zip"
+          python3 cinematch/index_movies.py "$RUNNER_TEMP/movies.zip"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

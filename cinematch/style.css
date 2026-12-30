@@ -463,3 +463,79 @@ footer {
     max-width: 39vw;
   }
 }
+dialog:has(.related) {
+  width: min(960px, 96%);
+  max-height: 88dvh;
+}
+.related {
+  border-top: 1px solid #393939;
+  margin-top: 24px;
+}
+.related h3 {
+  font-size: 22px;
+  margin: 18px 0 12px;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.controls > * {
+  font-size: 14px;
+  border: 1px solid #555;
+  border-radius: 7px;
+  padding: 8px 10px;
+  max-width: 100%;
+}
+.controls button[aria-pressed="true"],
+#blend {
+  color: var(--gold);
+}
+.similar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 22px 14px;
+}
+.similar article {
+  font-size: 16px;
+}
+.similar small {
+  font-size: 13px;
+}
+.similar > div > small {
+  display: block;
+  color: #ded5a8;
+  margin-top: 5px;
+}
+#blendHint,
+#searchMore {
+  margin: 18px 4%;
+  color: var(--gold);
+}
+dialog .close {
+  position: sticky;
+  float: right;
+  top: 0;
+  z-index: 5;
+  background: #141519;
+  border-radius: 50%;
+  width: 36px;
+}
+@media (max-width: 650px) {
+  .similar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  dialog:has(.related) {
+    padding: 16px;
+  }
+}
+.searchState {
+  margin: 20px 4%;
+  color: #ddd;
+  font-size: 15px;
+}
+footer .credit {
+  display: inline;
+  color: var(--gold);
+}

@@ -53,6 +53,8 @@ if (process.env.TMDB_KEY) {
         runtime,
         keywords,
         videos,
+        original_language,
+        similar,
         recommendations,
       } = movie;
       await save(path, {
@@ -67,6 +69,8 @@ if (process.env.TMDB_KEY) {
         runtime,
         keywords,
         videos,
+        original_language,
+        similar,
         recommendations,
         credits: {
           cast: movie.credits.cast.slice(0, 8).map(({ name }) => ({ name })),

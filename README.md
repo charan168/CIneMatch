@@ -1,8 +1,16 @@
 # CineMatch
 
+**[Open CineMatch ↗](https://charan168.github.io/movie-recommendation-system/)** · Public demo · No sign-in required
+
 Search movies and actors, explore new releases in India, and build a personal watchlist. CineMatch updates your recommendations as you browse.
 
 ![CineMatch desktop homepage with Interstellar and personalized picks](cinematch/screenshots/desktop.jpg)
+
+## Public demo
+
+The GitHub Pages demo searches the bundled catalog and any published collections. Watchlists and recommendations work in your browser. The footer shows whether the site is using the local catalog or a dated TMDB snapshot.
+
+The [Publish CineMatch workflow](https://github.com/charan168/movie-recommendation-system/actions/workflows/pages.yml) runs every six hours and on app changes. With a repository Actions secret named `TMDB_KEY`, it fetches fresh collections and featured movie details at build time. Without that secret it publishes the bundled catalog. Use the local Node app for on-demand TMDB search and details.
 
 ## Run locally
 

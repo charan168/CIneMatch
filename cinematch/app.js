@@ -339,7 +339,7 @@
     show(`<form id="authForm"><h2>${signup ? "Create account" : "Sign in"}</h2>${signup ? '<label>Display name<input name="name" maxlength="32" required autocomplete="nickname"></label>' : ""}
     <label>Email<input name="email" type="email" required autocomplete="email"></label>
     <label>Password<input name="password" type="password" minlength="8" required autocomplete="${signup ? "new-password" : "current-password"}"></label>
-    ${signup ? "<small>Email confirmation is required. We'll email you a verification code.</small>" : ""}
+    ${signup ? "<small>Email confirmation is required. Check your inbox for a confirmation link or code.</small>" : ""}
     <button class="btn primary">${signup ? "Create account" : "Sign in"}</button><output role="status"></output>
     <button type="button" id="toggle">${signup ? "Already registered? Sign in" : "Create account"}</button><button type="button" id="local">Browser profiles</button></form>`);
     if (!signup) {
@@ -390,7 +390,7 @@
   }
   function verifyEmail(email) {
     show(
-      `<form id="verifyForm"><h2>Verify your email</h2><p>Enter the code from CineMatch. Check spam if it hasn’t arrived.</p><label>Email<input type="email" name="email" autocomplete="email" required value="${esc(email)}"></label><label>Verification code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" required></label><button class="btn primary">Verify email</button><output role="status"></output><button type="button" id="sendAgain">Resend code</button><button type="button" id="returnLogin">Back to sign in</button></form>`,
+      `<form id="verifyForm"><h2>Verify your email</h2><p>Open the confirmation link in your email, or enter the code below if you received one. Check spam if it hasn’t arrived.</p><label>Email<input type="email" name="email" autocomplete="email" required value="${esc(email)}"></label><label>Verification code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" required></label><button class="btn primary">Verify email</button><output role="status"></output><button type="button" id="sendAgain">Resend email</button><button type="button" id="returnLogin">Back to sign in</button></form>`,
     );
     const form = $("#verifyForm");
     $("#returnLogin").onclick = () => account();
@@ -411,7 +411,7 @@
         output.textContent = error
           ? error.message
           : resend
-            ? "Check your inbox for the latest code."
+            ? "Check your inbox for the latest confirmation email."
             : "Verified";
       } catch {
         output.textContent = "Could not connect. Try again.";

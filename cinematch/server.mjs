@@ -10,6 +10,8 @@ const { lookup } = await import("./lookup.mjs");
 const files = [
   "index.html",
   "app.js",
+  "supabase.js",
+  "supabase-license.txt",
   "Apache-2.0.txt",
   "catalog.js",
   "style.css",

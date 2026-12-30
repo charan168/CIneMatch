@@ -1,4 +1,4 @@
-(() => {
+(async () => {
   const $ = (s) => document.querySelector(s),
     main = $("main"),
     modal = $("dialog"),
@@ -262,13 +262,189 @@
       return m.id;
     });
   }
+  const db = window.supabase.createClient(
+    "https://qibsumpvmsoepjivxuaj.supabase.co",
+    "sb_publishable_20jXAfoCoQBAChN_vU5Zpg_xxxQwBhB",
+  );
+  const {
+    data: { session },
+  } = await db.auth.getSession();
+  const user = session?.user;
+  let revision = 0,
+    cloudData = null,
+    queue = Promise.resolve(),
+    blocked = false;
+  if (user) {
+    const { data, error } = await db
+      .from("libraries")
+      .select("data,revision")
+      .eq("owner", user.id)
+      .maybeSingle();
+    if (error) {
+      main.innerHTML =
+        '<section><h2>Library unavailable</h2><button onclick="location.reload()">Retry</button></section>';
+      return;
+    }
+    cloudData = data?.data || {
+      films: {},
+      region: "IN",
+      saved: [],
+      recent: [],
+    };
+    revision = data?.revision || 0;
+  }
+  db.auth.onAuthStateChange((event, current) => {
+    if (current?.user.id !== user?.id && event !== "INITIAL_SESSION")
+      location.reload();
+  });
+  let lastWrite = JSON.stringify(cloudData);
+  function syncLibrary() {
+    const copy = JSON.stringify(journal);
+    if (copy === lastWrite || blocked) return;
+    lastWrite = copy;
+    queue = queue
+      .then(async () => {
+        if (blocked) return;
+        const data = JSON.parse(copy);
+        const table = db.from("libraries");
+        const query = revision
+          ? table
+              .update({ data, revision: revision + 1 })
+              .eq("owner", user.id)
+              .eq("revision", revision)
+          : table.insert({ owner: user.id, data });
+        const result = await query.select("revision").single();
+        if (result.error) throw result.error;
+        revision = result.data.revision;
+      })
+      .catch(() => {
+        blocked = true;
+        main.insertAdjacentHTML(
+          "beforebegin",
+          '<aside role="alert">Changes not saved. The network failed or your library changed elsewhere. Reload to see the saved copy.</aside>',
+        );
+      });
+  }
+  function account(signup = false) {
+    if (user) {
+      show(
+        `<h2>${esc(profile)}</h2><p>${esc(user.email)}</p><div class="profileButtons"><a href="#Diary">My diary</a><a href="#Watchlist">Watchlist</a><a href="#Recently%20Viewed">History</a><button id="logout" class="btn">Sign out</button></div>`,
+      );
+      $("#logout").onclick = async () => {
+        await queue;
+        await db.auth.signOut({ scope: "local" });
+      };
+      return;
+    }
+    show(`<form id="authForm"><h2>${signup ? "Create account" : "Sign in"}</h2>${signup ? '<label>Display name<input name="name" maxlength="32" required autocomplete="nickname"></label>' : ""}
+    <label>Email<input name="email" type="email" required autocomplete="email"></label>
+    <label>Password<input name="password" type="password" minlength="8" required autocomplete="${signup ? "new-password" : "current-password"}"></label>
+    ${signup ? "<small>Email confirmation is required. Public registration is awaiting mail setup.</small>" : ""}
+    <button class="btn primary">${signup ? "Create account" : "Sign in"}</button><output role="status"></output>
+    <button type="button" id="toggle">${signup ? "Already registered? Sign in" : "Create account"}</button><button type="button" id="local">Browser profiles</button></form>`);
+    $("#toggle").onclick = () => account(!signup);
+    $("#local").onclick = profileMenu;
+    $("#authForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const f = e.target,
+        values = new FormData(f),
+        credentials = {
+          email: values.get("email").trim(),
+          password: values.get("password"),
+        };
+      f.querySelector(".primary").disabled = true;
+      try {
+        const { error } = signup
+          ? await db.auth.signUp({
+              ...credentials,
+              options: {
+                data: { display_name: values.get("name").trim() },
+                emailRedirectTo: location.origin + location.pathname,
+              },
+            })
+          : await db.auth.signInWithPassword(credentials);
+        f.querySelector("output").textContent = error
+          ? error.message
+          : signup
+            ? "Check your inbox for the confirmation link."
+            : "Signed in";
+      } catch {
+        f.querySelector("output").textContent =
+          "Connection failed. Please try again.";
+      } finally {
+        f.querySelector(".primary").disabled = false;
+      }
+    };
+  }
+  async function reviews(m) {
+    const box = $("#community");
+    if (!box) return;
+    const { data, error } = await db
+      .from("reviews")
+      .select("*")
+      .eq("movie", m.tmdb)
+      .order("posted", { ascending: false })
+      .limit(50);
+    if (!box.isConnected) return;
+    if (error) {
+      box.textContent = "Reviews unavailable.";
+      return;
+    }
+    const mine = data.find((r) => r.owner === user?.id);
+    box.innerHTML =
+      `<div class="line"><h2>Community reviews</h2><button class="btn" id="publish">${user ? (mine ? "Edit public review" : "Write public review") : "Sign in to review"}</button></div>` +
+      (data
+        .map(
+          (r) =>
+            `<div class="publicPost"><b>${esc(r.author)}</b> <span>${r.rating ? "★ " + Number(r.rating) + "/10" : ""}</span> <small>${new Date(r.posted).toLocaleDateString()}</small><p>${esc(r.body)}</p></div>`,
+        )
+        .join("") || "<p>No public reviews yet.</p>");
+    $("#publish").onclick = () => {
+      if (!user) return account();
+      show(
+        `<form id="post"><h2>Public review</h2><small>Anyone can see this review, your display name and the rating you choose here. Diary notes stay private.</small><label>Public name<input required maxlength="32" name="author" value="${esc(mine?.author || profile)}"></label><label>Rating out of 10 (optional)<input type="number" min="1" max="10" name="rating" value="${Number(mine?.rating) || ""}"></label><textarea name="body" required maxlength="3000" aria-label="Public review">${esc(mine?.body || "")}</textarea><button class="btn primary">Publish publicly</button>${mine ? '<button type="button" id="unpublish">Remove public review</button>' : ""}<output></output></form>`,
+      );
+      const run = async (query) => {
+        const { error } = await query;
+        if (error) $("#post output").textContent = error.message;
+        else modal.close();
+      };
+      if (mine)
+        $("#unpublish").onclick = () =>
+          run(
+            db
+              .from("reviews")
+              .delete()
+              .eq("owner", user.id)
+              .eq("movie", m.tmdb),
+          );
+      $("#post").onsubmit = (e) => {
+        e.preventDefault();
+        const f = new FormData(e.target);
+        run(
+          db
+            .from("reviews")
+            .upsert({
+              owner: user.id,
+              movie: m.tmdb,
+              author: f.get("author").trim(),
+              body: f.get("body").trim(),
+              rating: Number(f.get("rating")) || null,
+              posted: new Date().toISOString(),
+            }),
+        );
+      };
+    };
+  }
   const profiles = JSON.parse(localStorage.cmProfiles || '["Guest"]');
   let profile = sessionStorage.cmProfile || "Guest";
   if (!profiles.includes(profile)) profile = "Guest";
+  if (user)
+    profile = String(user.user_metadata.display_name || "Member").slice(0, 32);
   const storeKey = "cm:profile:" + profile;
-  const journal = JSON.parse(
-    localStorage.getItem(storeKey) || '{"films":{},"region":"IN"}',
-  );
+  const journal =
+    cloudData ||
+    JSON.parse(localStorage.getItem(storeKey) || '{"films":{},"region":"IN"}');
   function compact(m) {
     const { related, loaded, cast, crew, providers, ...data } = m;
     return data;
@@ -303,6 +479,7 @@
   function persist() {
     journal.saved = saved.map((i) => compact(movies[i]));
     journal.recent = recent.map((i) => compact(movies[i]));
+    if (user) return syncLibrary();
     localStorage.setItem(storeKey, JSON.stringify(journal));
   }
   function switchTo(name) {
@@ -314,6 +491,11 @@
   avatar.textContent = profile.slice(0, 1).toUpperCase();
   avatar.title = profile + " · Profiles and diary";
   avatar.setAttribute("aria-label", avatar.title);
+  if (!user) {
+    avatar.textContent = "Sign in";
+    avatar.classList.add("signin");
+    avatar.setAttribute("aria-label", "Sign in");
+  }
   function profileMenu() {
     show(`<h2>Who's watching?</h2><p>Browser profiles on this device. Anyone using this browser can switch profiles.</p><div class="profileButtons">${profiles.map((p, i) => `<button class="btn ${p === profile ? "primary" : ""}" data-switch="${i}">${esc(p)}</button>`).join("")}</div>
     <form id="createProfile"><label>New profile<input required maxlength="28" placeholder="Name"></label><button class="btn">Create & switch</button></form>
@@ -590,7 +772,6 @@
     );
     render();
     await Promise.all(unique([...seeds(), ...slides]).map(enrich));
-    persist();
     render();
   }
   function recommendations() {
@@ -1124,8 +1305,9 @@
     <div class="personal"><button data-log="${m.id}">${entry.logs?.length ? "✓ Watched · " + entry.logs.length : "＋ Log a watch"}</button><button data-favorite="${m.id}">${entry.favorite ? "♥ Favorite" : "♡ Favorite"}</button><button data-list="${m.id}">＋ Add to list</button><a href="#Diary">My diary ›</a></div>
     ${entry.logs?.[0]?.review ? `<section class="myreview"><h2>My review</h2><p>${esc(entry.logs[0].review)}</p></section>` : ""}
     ${castSection(m)}
-    ${availability(m)}
+    ${availability(m)}<section id="community"></section>
     <section class="suggestions">${panel(m)}</section></article>`;
+    reviews(m);
     main.querySelectorAll(".cover img,.panorama,.actors img").forEach((img) => {
       img.onerror = () => (img.hidden = true);
     });
@@ -1315,7 +1497,7 @@
     if (b.id === "random")
       details(movies[Math.floor(Math.random() * movies.length)]);
     if (b.matches(".close")) modal.close();
-    if (b.matches(".avatar")) profileMenu();
+    if (b.matches(".avatar")) account();
   });
   function reset() {
     input.value = "";

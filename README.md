@@ -10,7 +10,11 @@ Search movies and actors, explore new releases in India, and build a personal wa
 
 Open [Interstellar](https://charan168.github.io/movie-recommendation-system/#movie/157336) or [Hi Nanna](https://charan168.github.io/movie-recommendation-system/#movie/1068452) for a full film page. Share the link, see credits, change the watch region, and explore recommendations based on that film.
 
-Select the initial in the header to create or switch browser profiles. Each has its own viewing diary, watchlist, favorites, custom lists, dated reviews, ratings and recommendation history. Profiles are local to one browser and accessible to anyone using it. Clearing browser storage removes them.
+Choose **Sign in** for a Supabase account or **Browser profiles** for a device-only diary. Email verification is required. Registration for people outside the Supabase team depends on custom SMTP being connected. Signed-in libraries sync when saved and load at sign-in or refresh. Local profiles stay separate.
+
+**Community reviews** are public. Signed-in members can publish, edit and remove their own reviews. Diary entries are never automatically published.
+
+For browser profiles only, select the initial in the header to switch. Each has its own viewing diary, watchlist, favorites, custom lists, dated reviews, ratings and recommendation history. Profiles are local to one browser and accessible to anyone using it. Clearing browser storage removes them.
 
 ![A movie page with the theatrical poster, rating and cast](cinematch/screenshots/details.jpg)
 
@@ -52,7 +56,7 @@ The Node server fetches daily trends, films now playing in India, popular Indian
 
 A new profile starts with Interstellar. Up to five recent saves and views provide the next set of reference movies. The browser ranks candidates using TMDB related movies, shared genres, keywords, cast, ratings and vote counts. Saved and recently viewed movies are excluded. Match percentages are heuristic ranking scores, not predicted probabilities.
 
-Watchlists and history stay in browser storage. The local Node version sends movie IDs and title queries to TMDB. Clearing site data resets your profile.
+Guest watchlists and history stay in browser storage. The local Node version sends movie IDs and title queries to TMDB. Clearing site data resets your profile.
 
 | Movie details | Mobile homepage |
 | --- | --- |

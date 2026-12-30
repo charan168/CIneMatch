@@ -5,6 +5,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 await mkdir("site/api/movie", { recursive: true });
 for (const file of [
   "app.js",
+  "supabase.js",
+  "supabase-license.txt",
   "Apache-2.0.txt",
   "style.css",
   "hero.png",
@@ -143,11 +145,17 @@ if (process.env.TMDB_KEY) {
 }
 await writeFile(
   "site/index.html",
-  index.replace(
-    '<script src="app.js">',
-    "<script>window.snapshot=" +
-      JSON.stringify(info) +
-      '</script><script src="app.js">',
-  ),
+  index
+    .replace(
+      '<script src="app.js">',
+      "<script>window.snapshot=" +
+        JSON.stringify(info) +
+        '</script><script src="app.js">',
+    )
+    .replaceAll('.js"', ".js?v=" + (process.env.GITHUB_SHA || Date.now()) + '"')
+    .replace(
+      'style.css"',
+      "style.css?v=" + (process.env.GITHUB_SHA || Date.now()) + '"',
+    ),
 );
 console.log("Published movie detail count:", info.ids.length);

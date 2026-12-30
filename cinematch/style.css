@@ -945,3 +945,35 @@ dialog button.btn {
     gap: 7px;
   }
 }
+.avatar.signin {
+  width: auto;
+  aspect-ratio: auto;
+  white-space: nowrap;
+  border-radius: 8px;
+  padding: 0.5em 0.75em;
+  font-size: 0.9em;
+}
+#community,
+.publicPost {
+  overflow-wrap: anywhere;
+}
+.publicPost,
+aside[role="alert"] {
+  background: #17181c;
+  border-radius: 12px;
+  padding: 18px;
+  margin: 12px 0;
+}
+.publicPost p {
+  white-space: pre-wrap;
+}
+.publicPost small {
+  margin-left: 1em;
+}
+#community .btn {
+  font-size: 14px;
+}
+output,
+aside[role="alert"] {
+  color: var(--gold);
+}

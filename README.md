@@ -8,9 +8,13 @@ Search movies and actors, explore new releases in India, and build a personal wa
 
 ## Public demo
 
-The GitHub Pages demo searches the bundled catalog and any published collections. Watchlists and recommendations work in your browser. The footer shows whether the site is using the local catalog or a dated TMDB snapshot.
+Search more than **1.4 million films** by title or original title. Try `Jersey 2019` to distinguish a remake, or search in Telugu. Open a title to see **More like this** and the genres, themes, actors or language behind the picks. Filter by language or genre, and hide films you have saved or viewed.
 
-The [Publish CineMatch workflow](https://github.com/charan168/movie-recommendation-system/actions/workflows/pages.yml) runs every six hours and on app changes. With a repository Actions secret named `TMDB_KEY`, it fetches fresh collections and featured movie details at build time. Without that secret it publishes the bundled catalog. Use the local Node app for on-demand TMDB search and details.
+**Choosing together?** Open *Hi Nanna*, select **Blend with another film**, then search for *Jersey*. CineMatch favors movies that share something with both selections.
+
+The [Pages workflow](https://github.com/charan168/movie-recommendation-system/actions/workflows/pages.yml) runs every six hours. It builds a compressed index from [asaniczka’s TMDB movie dataset](https://www.kaggle.com/datasets/asaniczka/tmdb-movies-dataset-2023-930k-movies) under [ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/). Search loads only the relevant parts of the index. Adult titles are excluded. Availability and ratings depend on the source snapshot. The hosted app does not query TMDB directly.
+
+A repository Actions secret named `TMDB_KEY` refreshes homepage collections, trailers and direct TMDB recommendations for featured films. Other titles use metadata matching against the local candidate pool and popular films in the selected language. Cast search is limited to available credits. The Node version supports on-demand TMDB queries.
 
 ## Run locally
 
@@ -40,7 +44,7 @@ The Node server fetches daily trends, films now playing in India, popular Indian
 
 A new profile starts with Interstellar. Up to five recent saves and views provide the next set of reference movies. The browser ranks candidates using TMDB related movies, shared genres, keywords, cast, ratings and vote counts. Saved and recently viewed movies are excluded. Match percentages are heuristic ranking scores, not predicted probabilities.
 
-Watchlists and history stay in browser storage. The server sends movie IDs and title queries to TMDB. Clearing site data resets your profile.
+Watchlists and history stay in browser storage. The local Node version sends movie IDs and title queries to TMDB. Clearing site data resets your profile.
 
 | Movie details | Mobile homepage |
 | --- | --- |

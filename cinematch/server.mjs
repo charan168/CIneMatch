@@ -10,6 +10,7 @@ const { lookup } = await import("./lookup.mjs");
 const files = [
   "index.html",
   "app.js",
+  "Apache-2.0.txt",
   "catalog.js",
   "style.css",
   "hero.png",
@@ -37,6 +38,7 @@ http
             ".js": "text/javascript",
             ".css": "text/css",
             ".png": "image/png",
+            ".txt": "text/plain",
           }[extname(file)],
           await readFile(new URL(file, import.meta.url)),
         );

@@ -461,6 +461,16 @@
     const row = (await shard("d" + (id % 2048))).find((v) => v[0] === id);
     if (!row) throw Error("Missing detail");
     const result = convert(row);
+    const credits = await shard("c" + (id % 1024)).catch(() => []);
+    const entry = credits.find((item) => item[0] === id);
+    if (entry) {
+      const [, cast, director, cert] = entry;
+      result.credits = {
+        cast: cast.map((name) => ({ name })),
+        crew: director ? [{ job: "Director", name: director }] : [],
+      };
+      result.cert = cert;
+    }
     if ((await library).languages.includes(row[6])) {
       const pool = await shard(row[6]);
       for (const candidate of pool)
@@ -505,6 +515,7 @@
       d: x.overview || m.d || "",
       live: !x.indexed,
     });
+    if (x.cert) m.cert = x.cert;
     if (x.backdrop_path) m.backdrop = x.backdrop_path;
     if (x.credits) {
       m.cast = x.credits.cast.slice(0, 8);
@@ -518,7 +529,8 @@
     else if (genres.size && x.genre_ids)
       m.g = x.genre_ids.map((id) => genres.get(id)).filter(Boolean);
     if (x.runtime) m.minutes = x.runtime;
-    if (x.credits) m.a = x.credits.cast.slice(0, 8).map((v) => v.name);
+    if (x.credits?.cast?.length)
+      m.a = x.credits.cast.slice(0, 8).map((v) => v.name);
     if (x.keywords) m.k = x.keywords.keywords.map((v) => v.name);
     if (x.videos)
       m.trailer = x.videos.results
@@ -1086,7 +1098,8 @@
     scrollTo(0, 0);
   }
   function paintMovie(m) {
-    const poster = m.poster || cdn("/" + (posters[m.t] || "") + ".jpg");
+    const poster =
+      m.poster || (posters[m.t] ? cdn("/" + posters[m.t] + ".jpg") : "");
     const art = cdn(m.backdrop, "original") || poster;
     const entry = journal.films[m.tmdb] || {};
     const director = unique(
@@ -1097,11 +1110,11 @@
       : "";
     document.title = m.t + " · CineMatch";
     main.innerHTML = `<article class="film">
-    <div class="filmhero"><img class="panorama" src="${esc(art)}" alt="">
+    <div class="filmhero"><img class="panorama" src="${esc(art || "data:,")}" alt="">
     <div class="filmnav"><a href="#Home">‹ Home</a><button id="copyFilm">Copy link ↗</button></div>
     <div class="feature">
-    <div class="cover"><img src="${esc(poster)}" alt="${esc(m.t)} poster"></div>
-    <div class="bio"><div class="eyebrow">${esc([m.y, language, m.minutes ? Math.floor(m.minutes / 60) + "h " + (m.minutes % 60) + "m" : ""].filter(Boolean).join("   •   "))}</div>
+    <div class="cover"><img src="${esc(poster || "data:,")}" alt="${esc(m.t)} poster"></div>
+    <div class="bio"><div class="eyebrow">${esc([m.y, language, m.cert ? "US " + m.cert : "", m.minutes ? Math.floor(m.minutes / 60) + "h " + (m.minutes % 60) + "m" : ""].filter(Boolean).join("   •   "))}</div>
     <h1>${esc(m.t)}</h1>
     <div class="chips">${m.g.map((g) => "<b>" + esc(g) + "</b>").join("")}</div>
     <div class="scores"><div><small>TMDB RATING</small><b><span>★</span> ${m.r ? m.r.toFixed(1) : "NR"} <em>${m.r ? "/ 10" : ""} · ${Number(m.votes || 0).toLocaleString()} votes</em></b></div><button data-log="${m.id}"><small>YOUR RATING</small><b>☆ ${entry.rating ? entry.rating + " / 10" : "Rate"}</b></button></div>

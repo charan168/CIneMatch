@@ -36,6 +36,10 @@ jobs:
         run: |
           curl -fsSL --retry 3 'https://www.kaggle.com/api/v1/datasets/download/asaniczka/tmdb-movies-dataset-2023-930k-movies' -o "$RUNNER_TEMP/movies.zip"
           python3 cinematch/index_movies.py "$RUNNER_TEMP/movies.zip"
+      - name: Attach cast and directors to indexed movies
+        run: |
+          curl -fsSL --retry 3 'https://www.kaggle.com/api/v1/datasets/download/alanvourch/tmdb-movies-daily-updates' -o "$RUNNER_TEMP/credits.zip"
+          python3 cinematch/credits.py "$RUNNER_TEMP/credits.zip"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

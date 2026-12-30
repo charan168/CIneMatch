@@ -5,6 +5,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 await mkdir("site/api/movie", { recursive: true });
 for (const file of [
   "app.js",
+  "Apache-2.0.txt",
   "style.css",
   "hero.png",
   "reference.png",

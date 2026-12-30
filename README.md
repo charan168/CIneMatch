@@ -6,13 +6,21 @@ Search movies and actors, explore new releases in India, and build a personal wa
 
 ![CineMatch desktop homepage with Interstellar and personalized picks](cinematch/screenshots/desktop.jpg)
 
+## Movie pages and film diary
+
+Open [Interstellar](https://charan168.github.io/movie-recommendation-system/#movie/157336) or [Hi Nanna](https://charan168.github.io/movie-recommendation-system/#movie/1068452) for a full film page. Share the link, see credits, change the watch region, and explore recommendations based on that film.
+
+Select the initial in the header to create or switch browser profiles. Each has its own viewing diary, watchlist, favorites, custom lists, dated reviews, ratings and recommendation history. Profiles are local to one browser and accessible to anyone using it. Clearing browser storage removes them.
+
+![A movie page with the theatrical poster, rating and cast](cinematch/screenshots/details.jpg)
+
 ## Public demo
 
 Search more than **1.4 million films** by title or original title. Try `Jersey 2019` to distinguish a remake, or search in Telugu. Open a title to see **More like this** and the genres, themes, actors or language behind the picks. Filter by language or genre, and hide films you have saved or viewed.
 
 **Choosing together?** Open *Hi Nanna*, select **Blend with another film**, then search for *Jersey*. CineMatch favors movies that share something with both selections.
 
-The [Pages workflow](https://github.com/charan168/movie-recommendation-system/actions/workflows/pages.yml) runs every six hours. It builds a compressed index from [asaniczka’s TMDB movie dataset](https://www.kaggle.com/datasets/asaniczka/tmdb-movies-dataset-2023-930k-movies) under [ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/). Search loads only the relevant parts of the index. Adult titles are excluded. Availability and ratings depend on the source snapshot. The hosted app does not query TMDB directly.
+The [Pages workflow](https://github.com/charan168/movie-recommendation-system/actions/workflows/pages.yml) runs every six hours. It builds a compressed index from [asaniczka’s TMDB movie dataset](https://www.kaggle.com/datasets/asaniczka/tmdb-movies-dataset-2023-930k-movies) under [ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/). Search loads only the relevant parts of the index. Adult titles are excluded. Availability and ratings depend on the source snapshot. The hosted app does not query TMDB directly. Expanded details are refreshed for a curated group and the current collections. Other titles use available catalog metadata, credit links and trailer searches. Streaming availability is provided by JustWatch via TMDB and can change by country.
 
 A repository Actions secret named `TMDB_KEY` refreshes homepage collections, trailers and direct TMDB recommendations for featured films. Other titles use metadata matching against the local candidate pool and popular films in the selected language. Cast search is limited to available credits. The Node version supports on-demand TMDB queries.
 
@@ -48,7 +56,7 @@ Watchlists and history stay in browser storage. The local Node version sends mov
 
 | Movie details | Mobile homepage |
 | --- | --- |
-| <img src="cinematch/screenshots/details.jpg" width="660" alt="Cast, rating, trailer and watchlist actions"> | <img src="cinematch/screenshots/mobile.jpg" width="200" alt="Mobile recommendations after saving a movie"> |
+| <img src="cinematch/screenshots/film-mobile.jpg" width="285" alt="Cast, rating, trailer and watchlist actions"> | <img src="cinematch/screenshots/mobile.jpg" width="200" alt="Mobile recommendations after saving a movie"> |
 
 ## Project files
 

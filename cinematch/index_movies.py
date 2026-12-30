@@ -33,7 +33,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
         brief=line(row)
         words=norm(r['title']+' '+orig).split()
         for key in set(map(bucket,words)) or {0}:titles[key].append(brief)
-        row.extend([int(float(r['runtime'] or 0)),r['keywords'][:500],r['overview'][:1400]])
+        row.extend([int(float(r['runtime'] or 0)),r['keywords'][:500],r['overview'][:1400],r['backdrop_path'],r['imdb_id'],r['tagline']])
         details[i%2048].append(line(row))
         if lang and poster and votes and r['genres']:
             pool=languages[lang]

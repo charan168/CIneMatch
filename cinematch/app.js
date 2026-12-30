@@ -179,9 +179,11 @@
     return (
       '<div class="hero" style="background-image:linear-gradient(90deg,#0009,transparent 65%),url(' +
       backgrounds[slide] +
-      ')"><strong>FEATURED TODAY</strong><h1>' +
-      m.t +
-      "</h1>" +
+      ')"><strong>FEATURED TODAY</strong><h1><a href="' +
+      filmPath(m) +
+      '">' +
+      esc(m.t) +
+      "</a></h1>" +
       meta(m) +
       "<p>" +
       esc(m.d) +
@@ -260,23 +262,79 @@
       return m.id;
     });
   }
-  saved = restore("watchV2", saved);
-  recent = restore("recentV2", recent);
+  const profiles = JSON.parse(localStorage.cmProfiles || '["Guest"]');
+  let profile = sessionStorage.cmProfile || "Guest";
+  if (!profiles.includes(profile)) profile = "Guest";
+  const storeKey = "cm:profile:" + profile;
+  const journal = JSON.parse(
+    localStorage.getItem(storeKey) || '{"films":{},"region":"IN"}',
+  );
+  function compact(m) {
+    const { related, loaded, cast, crew, providers, ...data } = m;
+    return data;
+  }
+  function install(records) {
+    return records.map((record) => {
+      let m = byTMDB.get(record.tmdb);
+      if (!m) {
+        m = { ...record, id: movies.length };
+        movies.push(m);
+        byTMDB.set(m.tmdb, m);
+      }
+      return m.id;
+    });
+  }
+  install(Object.values(journal.films).map((v) => v.movie));
+  const guest = profile === "Guest";
+  saved = journal.saved
+    ? install(journal.saved)
+    : guest
+      ? restore("watchV2", saved)
+      : [];
+  recent = journal.recent
+    ? install(journal.recent)
+    : guest
+      ? restore("recentV2", recent)
+      : [];
+  const watched = () =>
+    Object.values(journal.films)
+      .filter((v) => v.logs.length)
+      .map((v) => byTMDB.get(v.movie.tmdb).id);
   function persist() {
-    for (const [key, list] of [
-      ["watchV2", saved],
-      ["recentV2", recent],
-    ]) {
-      localStorage.setItem(
-        key,
-        JSON.stringify(
-          list.map((i) => {
-            const { related, loaded, ...rest } = movies[i];
-            return rest;
-          }),
-        ),
-      );
-    }
+    journal.saved = saved.map((i) => compact(movies[i]));
+    journal.recent = recent.map((i) => compact(movies[i]));
+    localStorage.setItem(storeKey, JSON.stringify(journal));
+  }
+  function switchTo(name) {
+    sessionStorage.cmProfile = name;
+    location.replace(location.pathname + location.search + "#Diary");
+    location.reload();
+  }
+  const avatar = $(".avatar");
+  avatar.textContent = profile.slice(0, 1).toUpperCase();
+  avatar.title = profile + " · Profiles and diary";
+  avatar.setAttribute("aria-label", avatar.title);
+  function profileMenu() {
+    show(`<h2>Who's watching?</h2><p>Browser profiles on this device. Anyone using this browser can switch profiles.</p><div class="profileButtons">${profiles.map((p, i) => `<button class="btn ${p === profile ? "primary" : ""}" data-switch="${i}">${esc(p)}</button>`).join("")}</div>
+    <form id="createProfile"><label>New profile<input required maxlength="28" placeholder="Name"></label><button class="btn">Create & switch</button></form>
+    <div class="profileButtons"><a href="#Diary">My diary</a><a href="#Watchlist">Watchlist</a><a href="#Recently%20Viewed">History</a></div>`);
+    $("#createProfile").onsubmit = (e) => {
+      e.preventDefault();
+      const field = e.target.querySelector("input"),
+        name = field.value.trim();
+      if (
+        !name ||
+        profiles.some((p) => p.toLowerCase() === name.toLowerCase())
+      ) {
+        field.setCustomValidity("Enter a new profile name.");
+        field.reportValidity();
+        field.oninput = () => field.setCustomValidity("");
+        return;
+      }
+      profiles.push(name);
+      localStorage.cmProfiles = JSON.stringify(profiles);
+      switchTo(name);
+    };
   }
   // Pages has no runtime server. Fetch only the compressed shards needed for this query.
   const library = window.snapshot
@@ -332,6 +390,9 @@
     runtime,
     keywords,
     overview,
+    backdrop_path,
+    imdb_id,
+    tagline,
   ]) {
     return {
       id,
@@ -351,6 +412,9 @@
         ? { keywords: keywords.split(", ").map((name) => ({ name })) }
         : undefined,
       overview,
+      backdrop_path,
+      imdb_id,
+      tagline,
       indexed: true,
     };
   }
@@ -426,7 +490,7 @@
   }
   function merge(x) {
     let m = byTMDB.get(x.id);
-    if (x.indexed && m?.loaded) return m;
+    if (m?.loaded && !x.credits) return m;
     if (!m) {
       m = { id: movies.length, tmdb: x.id, k: [], a: [], g: [], minutes: 0 };
       movies.push(m);
@@ -441,6 +505,13 @@
       d: x.overview || m.d || "",
       live: !x.indexed,
     });
+    if (x.backdrop_path) m.backdrop = x.backdrop_path;
+    if (x.credits) {
+      m.cast = x.credits.cast.slice(0, 8);
+      m.crew = x.credits.crew;
+    }
+    if (x.providers || x["watch/providers"])
+      m.providers = x.providers || x["watch/providers"].results;
     if (x.poster_path)
       m.poster = "https://image.tmdb.org/t/p/w500" + x.poster_path;
     if (x.genres) m.g = x.genres.map((v) => v.name);
@@ -482,7 +553,17 @@
     return pending.get(m.tmdb);
   }
   const seeds = () =>
-    [...new Set([...saved.slice(0, 3), ...recent, ...saved])]
+    [
+      ...new Set([
+        ...Object.values(journal.films)
+          .filter((e) => e.favorite || e.rating >= 8)
+          .map((e) => byTMDB.get(e.movie.tmdb).id)
+          .slice(-2),
+        ...saved.slice(0, 2),
+        ...recent,
+        ...saved,
+      ]),
+    ]
       .slice(0, 5)
       .map((i) => movies[i]);
   async function start() {
@@ -503,7 +584,7 @@
   function recommendations() {
     const profile = seeds();
     const sources = profile.length ? profile : [slides[0]];
-    const seen = new Set([...saved, ...recent]);
+    const seen = new Set([...saved, ...recent, ...watched()]);
     const matches = new Map();
     const candidates = unique([
       ...sources.flatMap((s) => s.related || []),
@@ -641,7 +722,18 @@
     { rootMargin: "200px" },
   );
   function render() {
+    const match = route().match(/^movie\/(\d+)$/);
+    if (!input.value.trim() && match) {
+      openMovie(Number(match[1]));
+      return;
+    }
+    activeFilm = null;
+    document.title = "CineMatch — Movie discovery";
     observer.disconnect();
+    if (!input.value.trim() && route() === "Diary") {
+      diary();
+      return;
+    }
     const page = route(),
       q = input.value.trim().toLowerCase(),
       rec = recommendations();
@@ -769,7 +861,7 @@
         "beforeend",
         '<button class="btn" id="searchMore">More title results</button>',
       );
-    if (modal.open) observeDialog();
+
     main.querySelectorAll("img").forEach((img) => observer.observe(img));
   }
   function show(html) {
@@ -813,7 +905,9 @@
   }
   function panel(m) {
     const pair = blend && blend !== m ? blend : null;
-    const excluded = new Set(omitWatched ? [...recent, ...saved] : []);
+    const excluded = new Set(
+      omitWatched ? [...recent, ...saved, ...watched()] : [],
+    );
     const rows = movies
       .filter((v) => v !== m && v !== pair && !excluded.has(v.id))
       .map((v) => {
@@ -903,60 +997,262 @@
       "</div></div>"
     );
   }
-  function observeDialog() {
-    modal.querySelectorAll("img").forEach((img) => observer.observe(img));
+  const cdn = (path, size = "w500") =>
+    /^\/[\w.-]+$/.test(path || "")
+      ? "https://image.tmdb.org/t/p/" + size + path
+      : "";
+  const regions = {
+    IN: "India",
+    US: "United States",
+    GB: "United Kingdom",
+    CA: "Canada",
+    AU: "Australia",
+    DE: "Germany",
+    FR: "France",
+    JP: "Japan",
+    KR: "South Korea",
+    AE: "UAE",
+    SG: "Singapore",
+  };
+  const external = (url, text) =>
+    `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${text} ↗</a>`;
+  const movieUrl = (m) => "https://www.themoviedb.org/movie/" + m.tmdb;
+  function availability(m) {
+    const code = journal.region || "IN",
+      data = m.providers?.[code];
+    const cards = Object.entries({
+      flatrate: "Stream",
+      free: "Free",
+      ads: "With ads",
+      rent: "Rent",
+      buy: "Buy",
+    })
+      .map(([type, label]) => {
+        const group = data?.[type] || [];
+        return group.length
+          ? `<div class="services"><b>${label}</b>${group.map((v) => `<a target="_blank" rel="noopener" href="${movieUrl(m)}/watch?locale=${code}"><img src="${cdn(v.logo_path, "w92")}" alt="">${esc(v.provider_name)}</a>`).join("")}</div>`
+          : "";
+      })
+      .join("");
+    return `<section class="availability"><div class="line"><h2>Where to watch</h2><select id="region" aria-label="Watch region">${Object.entries(
+      regions,
+    )
+      .map(
+        ([key, name]) =>
+          `<option value="${key}" ${key === code ? "selected" : ""}>${name}</option>`,
+      )
+      .join(
+        "",
+      )}</select></div>${cards || "<p>No provider listings in this snapshot. Check current availability below.</p>"}<div class="line"><small>Availability from JustWatch via TMDB</small>${external(movieUrl(m) + "/watch?locale=" + code, "Check options")}</div></section>`;
+  }
+  function castSection(m) {
+    const people = m.cast?.length ? m.cast : m.a.map((name) => ({ name }));
+    return `<section class="cast"><div class="line"><h2>Top cast</h2>${external(movieUrl(m) + "/cast", "Full credits")}</div><div class="actors">${people.map((c) => `<div>${cdn(c.profile_path) ? `<img src="${cdn(c.profile_path, "w185")}" alt="">` : `<i>${esc(c.name.slice(0, 1))}</i>`}<b>${esc(c.name)}</b><small>${esc(c.character || "")}</small></div>`).join("") || "<p>See full credits on TMDB for this title.</p>"}</div></section>`;
+  }
+  const filmPath = (m) => "#movie/" + m.tmdb;
+  function details(m) {
+    input.value = "";
+    if (location.hash === filmPath(m)) reset();
+    else location.hash = filmPath(m);
+  }
+  let activeFilm = null;
+  async function openMovie(id) {
+    if (activeFilm === id) return;
+    activeFilm = id;
+    filterGenre = filterLang = "";
+    main.innerHTML = '<section class="loading">Loading film…</section>';
+    let m = byTMDB.get(id);
+    if (!m) {
+      try {
+        const x = await api("movie/" + id);
+        m = merge(x);
+        m.related = unique([
+          ...results(x.recommendations || { results: [] }),
+          ...results(x.similar || { results: [] }),
+        ]);
+        m.loaded = true;
+      } catch {}
+    } else await enrich(m);
+    if (activeFilm !== id || input.value.trim() || route() !== "movie/" + id)
+      return;
+    if (!m) {
+      main.innerHTML =
+        '<section><h2>Film unavailable</h2><a href="#Home">Back to home</a></section>';
+      return;
+    }
+    recent = [m.id, ...recent.filter((i) => i !== m.id)].slice(0, 36);
+    persist();
+    paintMovie(m);
+    scrollTo(0, 0);
+  }
+  function paintMovie(m) {
+    const poster = m.poster || cdn("/" + (posters[m.t] || "") + ".jpg");
+    const art = cdn(m.backdrop, "original") || poster;
+    const entry = journal.films[m.tmdb] || {};
+    const director = unique(
+      (m.crew || []).filter((c) => c.job === "Director").map((c) => c.name),
+    ).join(", ");
+    const language = /^[a-z]{2}$/.test(m.lang)
+      ? new Intl.DisplayNames(["en"], { type: "language" }).of(m.lang)
+      : "";
+    document.title = m.t + " · CineMatch";
+    main.innerHTML = `<article class="film">
+    <div class="filmhero"><img class="panorama" src="${esc(art)}" alt="">
+    <div class="filmnav"><a href="#Home">‹ Home</a><button id="copyFilm">Copy link ↗</button></div>
+    <div class="feature">
+    <div class="cover"><img src="${esc(poster)}" alt="${esc(m.t)} poster"></div>
+    <div class="bio"><div class="eyebrow">${esc([m.y, language, m.minutes ? Math.floor(m.minutes / 60) + "h " + (m.minutes % 60) + "m" : ""].filter(Boolean).join("   •   "))}</div>
+    <h1>${esc(m.t)}</h1>
+    <div class="chips">${m.g.map((g) => "<b>" + esc(g) + "</b>").join("")}</div>
+    <div class="scores"><div><small>TMDB RATING</small><b><span>★</span> ${m.r ? m.r.toFixed(1) : "NR"} <em>${m.r ? "/ 10" : ""} · ${Number(m.votes || 0).toLocaleString()} votes</em></b></div><button data-log="${m.id}"><small>YOUR RATING</small><b>☆ ${entry.rating ? entry.rating + " / 10" : "Rate"}</b></button></div>
+    <p>${esc(m.d || "Synopsis unavailable.")}</p>${director ? '<div class="director">Directed by <b>' + esc(director) + "</b></div>" : ""}
+    ${actions(m)}
+    </div></div></div>
+    <div class="personal"><button data-log="${m.id}">${entry.logs?.length ? "✓ Watched · " + entry.logs.length : "＋ Log a watch"}</button><button data-favorite="${m.id}">${entry.favorite ? "♥ Favorite" : "♡ Favorite"}</button><button data-list="${m.id}">＋ Add to list</button><a href="#Diary">My diary ›</a></div>
+    ${entry.logs?.[0]?.review ? `<section class="myreview"><h2>My review</h2><p>${esc(entry.logs[0].review)}</p></section>` : ""}
+    ${castSection(m)}
+    ${availability(m)}
+    <section class="suggestions">${panel(m)}</section></article>`;
+    main.querySelectorAll(".cover img,.panorama,.actors img").forEach((img) => {
+      img.onerror = () => (img.hidden = true);
+    });
+    if (!m.poster && !posters[m.t])
+      main.querySelector(".cover").innerHTML = "<b>" + esc(m.t) + "</b>";
+    main
+      .querySelectorAll(".similar img")
+      .forEach((img) => observer.observe(img));
   }
   function refreshPanel() {
-    const m = movies[modal.dataset.movie];
-    modal.querySelector(".related").outerHTML = panel(m);
-    observeDialog();
+    const m = byTMDB.get(activeFilm);
+    $(".suggestions").innerHTML = panel(m);
+    main
+      .querySelectorAll(".similar img")
+      .forEach((img) => observer.observe(img));
   }
-  modal.onchange = (e) => {
+  main.addEventListener("change", (e) => {
+    if (e.target.id === "region") {
+      journal.region = e.target.value;
+      persist();
+      $(".availability").outerHTML = availability(byTMDB.get(activeFilm));
+    }
+    if (!e.target.dataset.filter) return;
     if (e.target.dataset.filter === "genre") filterGenre = e.target.value;
     if (e.target.dataset.filter === "lang") filterLang = e.target.value;
     refreshPanel();
-  };
-
-  function details(m) {
-    if (modal.dataset.movie !== String(m.id)) {
-      filterGenre = filterLang = "";
-      modal.scrollTop = 0;
-    }
-
-    recent = unique([m, ...recent.map((i) => movies[i])])
-      .slice(0, 36)
-      .map((v) => v.id);
-    persist();
-    if (!m.loaded)
-      enrich(m).then(() => {
-        if (m.loaded && modal.open && modal.dataset.movie === String(m.id))
-          details(m);
-      });
-    modal.dataset.movie = m.id;
-    show(
-      "<h2>" +
-        esc(m.t) +
-        "</h2>" +
-        meta(m) +
-        "<p>" +
-        esc(m.d) +
-        "</p><p>" +
-        (m.a.length ? "<span>Cast</span> " : "") +
-        esc(m.a.slice(0, 5).join(", ")) +
-        "</p>" +
-        actions(m) +
-        panel(m),
-    );
-    observeDialog();
+  });
+  function repaint() {
+    if (activeFilm && byTMDB.has(activeFilm))
+      paintMovie(byTMDB.get(activeFilm));
+    else render();
   }
-  modal.onclose = () => {
-    delete modal.dataset.movie;
-    render();
-  };
+  function record(m) {
+    return (journal.films[m.tmdb] ??= {
+      movie: compact(m),
+      logs: [],
+      lists: [],
+    });
+  }
+  function editLog(m, index = -1) {
+    const item = journal.films[m.tmdb],
+      log = item?.logs[index];
+    const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+      .toISOString()
+      .slice(0, 10);
+    show(`<form id="logForm"><h2>${esc(m.t)}</h2>
+    <label>Your rating<select name="rating"><option value="">Unrated</option>${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}" ${(log?.rating ?? item?.rating) === i + 1 ? "selected" : ""}>${i + 1} / 10</option>`).join("")}</select></label>
+    <label>Watched on<input name="date" type="date" required max="${today}" value="${log?.date || today}"></label>
+    <label>Private review<textarea name="review" placeholder="What stayed with you?" maxlength="3000">${esc(log?.review || "")}</textarea></label>
+    <button class="btn primary">Save to diary</button>${log ? '<button type="button" id="removeLog">Remove entry</button>' : ""}</form>`);
+    $("#logForm").onsubmit = (e) => {
+      e.preventDefault();
+      const form = new FormData(e.target),
+        entry = record(m);
+      const value = {
+        date: form.get("date"),
+        rating: Number(form.get("rating")),
+        review: form.get("review").trim(),
+      };
+      if (index < 0) entry.logs.unshift(value);
+      else entry.logs[index] = value;
+      entry.rating = entry.logs[0].rating;
+      saved = saved.filter((i) => i !== m.id);
+      persist();
+      modal.close();
+    };
+    if (log)
+      $("#removeLog").onclick = () => {
+        item.logs.splice(index, 1);
+        item.rating = item.logs[0]?.rating || 0;
+        persist();
+        modal.close();
+      };
+  }
+  function editLists(m) {
+    const all = unique(Object.values(journal.films).flatMap((e) => e.lists));
+    show(
+      `<form id="listForm"><h2>My lists</h2>${all.map((n) => `<label><input type="checkbox" name="list" value="${esc(n)}" ${journal.films[m.tmdb]?.lists.includes(n) ? "checked" : ""}>${esc(n)}</label>`).join("")}<label>New list<input name="new" maxlength="60" placeholder="Weekend picks"></label><button class="btn primary">Save lists</button></form>`,
+    );
+    $("#listForm").onsubmit = (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      record(m).lists = unique([...f.getAll("list"), f.get("new").trim()]);
+      persist();
+      modal.close();
+    };
+  }
+  function diary() {
+    const entries = Object.values(journal.films);
+    const logs = entries
+      .flatMap((entry) =>
+        entry.logs.map((log, index) => ({
+          ...log,
+          index,
+          m: byTMDB.get(entry.movie.tmdb),
+        })),
+      )
+      .sort((a, b) => b.date.localeCompare(a.date));
+    const lists = unique(entries.flatMap((e) => e.lists));
+    const favorites = entries
+      .filter((e) => e.favorite)
+      .map((e) => byTMDB.get(e.movie.tmdb));
+    main.innerHTML =
+      `<section class="diary"><h2>${esc(profile)}’s diary</h2><p>${logs.length} watches · ${favorites.length} favorites · ${lists.length} lists</p>
+    ${logs.map(({ m, date, rating, review, index }) => `<div class="diaryrow"><button data-detail="${m.id}">${esc(m.t)}</button><small>${esc(date)} ${rating ? " · ★ " + rating + "/10" : ""}</small><button data-log="${m.id}" data-index="${index}">Edit</button><p>${esc(review)}</p></div>`).join("") || "Open a movie and choose Log a watch to start your diary."}</section>` +
+      (favorites.length ? row("Favorites", favorites, true) : "") +
+      lists
+        .map((name) =>
+          row(
+            name,
+            entries
+              .filter((e) => e.lists.includes(name))
+              .map((e) => byTMDB.get(e.movie.tmdb)),
+            true,
+          ),
+        )
+        .join("");
+    main.querySelectorAll("img").forEach((img) => observer.observe(img));
+  }
+  modal.onclose = () => repaint();
   document.addEventListener("click", (e) => {
     const b = e.target.closest("button,a");
     if (!b) return;
     const d = b.dataset;
+    if (b.closest("dialog") && b.hash) modal.close();
+    if (d.switch !== undefined) switchTo(profiles[d.switch]);
+    if (d.log !== undefined) editLog(movies[d.log], Number(d.index ?? -1));
+    if (d.favorite !== undefined) {
+      const item = record(movies[d.favorite]);
+      item.favorite = !item.favorite;
+      persist();
+      repaint();
+    }
+    if (d.list !== undefined) editLists(movies[d.list]);
+    if (b.id === "copyFilm")
+      navigator.clipboard
+        .writeText(location.href)
+        .then(() => (b.textContent = "Copied ✓"))
+        .catch(() => (b.textContent = "Copy address from browser"));
+
     if (b.id === "omit") {
       omitWatched = !omitWatched;
       refreshPanel();
@@ -970,8 +1266,8 @@
         blend = null;
         refreshPanel();
       } else {
-        blend = movies[modal.dataset.movie];
-        modal.close();
+        blend = byTMDB.get(activeFilm);
+        location.hash = "Home";
         input.value = "";
         render();
         scrollTo(0, 0);
@@ -997,8 +1293,7 @@
         : [id, ...saved];
       persist();
       if (saved.includes(id)) enrich(movies[id]).then(render);
-      if (modal.open) details(movies[id]);
-      else render();
+      repaint();
     }
     if (b.id === "more") {
       limit += 36;
@@ -1007,17 +1302,11 @@
     if (b.id === "random")
       details(movies[Math.floor(Math.random() * movies.length)]);
     if (b.matches(".close")) modal.close();
-    if (b.matches(".avatar"))
-      show(
-        "<h2>Your profile</h2><p>" +
-          saved.length +
-          " saved · " +
-          recent.length +
-          ' recently viewed</p><p>Saved and viewed movies shape your picks on this browser. Picks start with Interstellar. Match scores combine TMDB recommendations, genres, cast, keywords and ratings. They are ranking scores, not probabilities.</p><a class="btn" href="#Recently%20Viewed" onclick="this.closest(\'dialog\').close()">Recently Viewed</a>',
-      );
+    if (b.matches(".avatar")) profileMenu();
   });
   function reset() {
     input.value = "";
+    activeFilm = null;
     genre = "";
     limit = 36;
     render();

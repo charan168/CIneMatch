@@ -30,7 +30,7 @@ export async function lookup(name, searchParams) {
   if (/^movie\/[1-9]\d{0,8}$/.test(name))
     path =
       name +
-      "?append_to_response=credits,keywords,videos,recommendations,similar";
+      "?append_to_response=credits,keywords,videos,recommendations,similar,watch/providers";
   if (name === "search")
     path =
       "search/movie?query=" +

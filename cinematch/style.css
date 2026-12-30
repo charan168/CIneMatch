@@ -539,3 +539,409 @@ footer .credit {
   display: inline;
   color: var(--gold);
 }
+.avatar {
+  background: #27231a;
+  border: 1px solid #9b7d23;
+  color: var(--gold);
+  font-weight: 750;
+  display: grid;
+  place-items: center;
+}
+.film {
+  font-size: 16px;
+  background: #090a0d;
+}
+.filmhero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 22px 5vw 3.2vw;
+}
+.panorama,
+.filmhero:after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.filmhero:after {
+  content: "";
+  background:
+    linear-gradient(90deg, #070911ed, #090b12ce 46%, #06080e4d 92%),
+    linear-gradient(0deg, #090a0d, transparent 70%, #06080e8c);
+  z-index: -1;
+}
+.line,
+.filmnav,
+.personal,
+.scores,
+.chips,
+.feature,
+.services,
+.profileButtons,
+.diaryrow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.filmnav,
+.line {
+  justify-content: space-between;
+}
+.filmnav {
+  margin-bottom: 3vw;
+  color: #ddd;
+  font-weight: 600;
+}
+.feature {
+  flex-wrap: nowrap;
+  gap: 4vw;
+  max-width: 1350px;
+  margin: auto;
+}
+.cover {
+  flex: none;
+  width: clamp(222px, 22vw, 340px);
+  aspect-ratio: 2/3;
+  background: #161a22;
+  box-shadow: 0 18px 38px #0009;
+  border-radius: 13px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.bio {
+  max-width: 720px;
+  min-width: 0;
+  text-shadow: 0 1px 6px #000;
+}
+.bio h1 {
+  font:
+    750 clamp(38px, 4.2vw, 76px)/1.03 "Helvetica Neue",
+    Arial,
+    sans-serif;
+  letter-spacing: -0.048em;
+  margin: 13px 0 18px;
+  transform: none;
+  width: auto;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+.eyebrow {
+  font-size: 15px;
+  color: #e5e7ef;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: pre-wrap;
+}
+.chips {
+  gap: 8px;
+}
+.chips b {
+  padding: 5px 13px;
+  font-size: 14px;
+  border: 1px solid #ffffff65;
+  border-radius: 30px;
+  font-weight: 500;
+  background: #1116;
+}
+.scores {
+  gap: 24px;
+  margin: 23px 0;
+}
+.scores > * {
+  display: grid;
+  text-align: left;
+  gap: 4px;
+}
+.scores small {
+  font-size: 11px;
+  letter-spacing: 0.13em;
+  font-weight: 700;
+}
+.scores b {
+  font-size: 22px;
+}
+.scores em {
+  font-size: 14px;
+  font-style: normal;
+  color: #ccc;
+  font-weight: 500;
+}
+.scores button {
+  padding-left: 24px;
+  border-left: 1px solid #ffffff45;
+  color: var(--gold);
+}
+.bio p {
+  font-size: 17px;
+  line-height: 1.65;
+  color: #eee;
+  max-width: 62ch;
+}
+.director {
+  color: #c7c9cf;
+}
+.director b {
+  color: white;
+}
+.bio .actions {
+  margin-top: 24px;
+  gap: 12px;
+}
+.personal,
+.film section {
+  margin: 0 5vw 38px;
+}
+.personal {
+  background: #16171b;
+  border: 1px solid #282930;
+  padding: 17px 24px;
+  border-radius: 12px;
+  gap: 30px;
+}
+.personal a {
+  margin-left: auto;
+  color: var(--gold);
+}
+.film h2,
+.related h3,
+.diary h2 {
+  font-size: clamp(23px, 2vw, 32px);
+  margin: 12px 0;
+}
+.line a,
+.diaryrow button:last-of-type,
+.profileButtons a {
+  color: var(--gold);
+  font-weight: 600;
+}
+.actors {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 14px;
+}
+.actors img,
+.actors i {
+  aspect-ratio: 1;
+  object-fit: cover;
+  object-position: center 29%;
+  width: 100%;
+  border-radius: 50%;
+  margin-bottom: 12px;
+}
+.actors i {
+  display: grid;
+  place-items: center;
+  background: #242733;
+  color: #c2c7d9;
+  font-size: 36px;
+}
+.actors > div {
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.actors small {
+  display: block;
+  margin-top: 5px;
+  font-size: 14px;
+}
+.actors p {
+  grid-column: 1/-1;
+}
+.availability {
+  padding: 20px 26px;
+  background: #141519;
+  border: 1px solid #292b33;
+  border-radius: 15px;
+}
+.availability select {
+  font-size: 14px;
+  padding: 0.6em;
+}
+.services {
+  border-top: 1px solid #34353a;
+  padding: 14px 0;
+}
+.services b {
+  width: 86px;
+}
+.services a {
+  background: #202126;
+  padding: 6px 12px 6px 6px;
+  border-radius: 10px;
+  font-size: 14px;
+  gap: 9px;
+}
+.services img {
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+}
+.availability .line:last-child {
+  margin-top: 14px;
+  font-size: 14px;
+}
+.film .similar {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.film .related {
+  border: none;
+}
+.diary,
+.loading {
+  padding-top: 3vw;
+}
+.diaryrow {
+  padding: 20px 0;
+  border-top: 1px solid #333;
+}
+.diaryrow p,
+.myreview p {
+  white-space: pre-wrap;
+  width: 100%;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.diaryrow button:last-of-type {
+  margin-left: auto;
+}
+dialog form {
+  display: grid;
+  gap: 16px;
+  margin: 18px 0;
+}
+dialog label {
+  display: grid;
+  gap: 8px;
+  background: none;
+  padding: 0;
+  color: #ddd;
+}
+dialog input,
+dialog textarea,
+dialog select {
+  background: #202126;
+  color: white;
+  padding: 12px;
+  border: 1px solid #484950;
+  border-radius: 8px;
+  width: 100%;
+  font: inherit;
+}
+dialog input[type="checkbox"] {
+  width: auto;
+}
+dialog label:has([type="checkbox"]) {
+  display: flex;
+}
+dialog textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+dialog button.btn {
+  justify-content: center;
+}
+.profileButtons {
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 980px) {
+  .actors,
+  .film .similar {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .personal {
+    gap: 17px;
+  }
+  .feature {
+    align-items: flex-start;
+  }
+}
+@media (max-width: 650px) {
+  .film {
+    font-size: 14px;
+  }
+  .filmhero {
+    padding: 14px 4vw 24px;
+  }
+  .panorama {
+    height: 385px;
+  }
+  .filmhero:after {
+    background: linear-gradient(#090a0d38, #090a0d 380px);
+  }
+  .feature {
+    display: block;
+  }
+  .cover {
+    width: 136px;
+    margin: 30px 0 19px;
+    border-radius: 8px;
+  }
+  .bio h1 {
+    font-size: 36px;
+  }
+  .bio p {
+    font-size: 15px;
+  }
+  .scores {
+    gap: 12px;
+    margin: 18px 0;
+  }
+  .scores button {
+    padding-left: 12px;
+  }
+  .scores b {
+    font-size: 18px;
+  }
+  .scores em {
+    font-size: 12px;
+  }
+  .actors {
+    display: flex;
+    overflow: auto;
+  }
+  .actors > div {
+    flex: 0 0 100px;
+  }
+  .personal,
+  .film section {
+    margin: 0 4vw 24px;
+  }
+  .personal,
+  .availability {
+    padding: 14px;
+  }
+  .personal a {
+    margin-left: 0;
+  }
+  .personal {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .personal button {
+    text-align: left;
+  }
+  .film .similar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .services {
+    gap: 8px;
+  }
+  .services b {
+    width: 100%;
+  }
+  .line {
+    gap: 7px;
+  }
+}

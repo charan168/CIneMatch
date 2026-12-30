@@ -977,3 +977,145 @@ output,
 aside[role="alert"] {
   color: var(--gold);
 }
+header {
+  gap: 2.5vw;
+}
+nav {
+  gap: 1.8vw;
+}
+.social {
+  max-width: 950px;
+  margin: 30px auto;
+  padding: 0 4%;
+  min-height: 65vh;
+  font-size: 16px;
+}
+.socialNav,
+.postLine,
+.memberLink,
+.responses,
+.thread form {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.socialNav {
+  padding: 15px 0;
+  border-bottom: 1px solid #333;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+.social h2 {
+  font-size: 25px;
+  margin: 24px 0;
+}
+.profileHero {
+  background: linear-gradient(125deg, #292940, #16161c);
+  padding: 26px;
+  border-radius: 18px;
+}
+.memberLink {
+  font-weight: bold;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.memberLink i {
+  display: grid;
+  place-items: center;
+  background: #373347;
+  color: #ffda62;
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+  font-style: normal;
+}
+.profileHero .memberLink {
+  font-size: 24px;
+}
+.profileHero .memberLink i {
+  height: 65px;
+  width: 65px;
+}
+.postLine,
+.responses {
+  font-size: 15px;
+}
+.filmLink {
+  font-weight: bold;
+  gap: 14px;
+  color: var(--gold);
+  margin: 8px 0;
+}
+.filmLink img {
+  width: 52px;
+  border-radius: 6px;
+  aspect-ratio: 2/3;
+  object-fit: cover;
+}
+.showcase {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.showcase a {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.showcase img {
+  width: 100%;
+  display: block;
+  margin-bottom: 8px;
+}
+.responses {
+  color: #ccc;
+}
+.heart[aria-pressed="true"] {
+  color: #ff8095;
+}
+.thread {
+  width: 100%;
+  border-top: 1px solid #333;
+  padding-top: 10px;
+}
+.reply {
+  padding: 10px 16px;
+  border-left: 2px solid #494451;
+  margin: 8px 0;
+}
+.reply button {
+  font-size: 13px;
+  color: #ffabab;
+}
+.thread input,
+.social input {
+  background: #25252d;
+  border-radius: 8px;
+  padding: 12px;
+  color: white;
+  cursor: text;
+}
+.thread input {
+  flex: 1;
+  min-width: 150px;
+}
+.directory {
+  display: grid;
+  gap: 10px;
+  margin: 20px 0;
+}
+@media (max-width: 650px) {
+  .socialNav {
+    font-size: 13px;
+    gap: 7px;
+  }
+  .showcase {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  nav {
+    font-size: 14px;
+  }
+  .profileHero {
+    padding: 16px;
+  }
+}

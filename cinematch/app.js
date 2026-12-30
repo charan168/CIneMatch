@@ -328,7 +328,7 @@
   function account(signup = false) {
     if (user) {
       show(
-        `<h2>${esc(profile)}</h2><p>${esc(user.email)}</p><div class="profileButtons"><a href="#Diary">My diary</a><a href="#Watchlist">Watchlist</a><a href="#Recently%20Viewed">History</a><button id="logout" class="btn">Sign out</button></div>`,
+        `<h2>${esc(profile)}</h2><p>${esc(user.email)}</p><div class="profileButtons"><a href="#member/${user.id}">Public profile</a><a href="#Diary">My diary</a><a href="#Watchlist">Watchlist</a><a href="#Recently%20Viewed">History</a><button id="logout" class="btn">Sign out</button></div>`,
       );
       $("#logout").onclick = async () => {
         await queue;
@@ -425,6 +425,286 @@
     };
     $("#sendAgain").onclick = () => submit(true);
   }
+  const me = user?.id;
+  const memberUrl = (id) => "#member/" + id;
+  const imgUrl = (url) =>
+    /^https:\/\/(image\.tmdb\.org|upload\.wikimedia\.org)\//.test(url || "")
+      ? esc(url)
+      : "";
+  const publicFilm = (id, title, poster) =>
+    `<a class="filmLink" href="#movie/${Number(id)}">${imgUrl(poster) ? `<img loading="lazy" src="${imgUrl(poster)}" alt="">` : ""}<b>${esc(title || "Film #" + id)}</b></a>`;
+  const handle = (id, name) =>
+    `<a class="memberLink" href="${memberUrl(id)}"><i>${esc((name || "M").slice(0, 1).toUpperCase())}</i>${esc(name || "Member " + id.slice(0, 6))}</a>`;
+  async function get(query) {
+    const { data, error } = await query;
+    if (error) throw error;
+    return data;
+  }
+  const member = (id) =>
+    get(db.from("members").select("*").eq("owner", id).maybeSingle());
+  function notice(msg) {
+    let n = document.createElement("aside");
+    n.role = "alert";
+    n.textContent = msg;
+    (modal.open ? modal : main).prepend(n);
+    setTimeout(() => n.remove(), 6000);
+  }
+  async function profileEditor() {
+    const old = await member(me);
+    const options = new Map((old?.favorites || []).map((f) => [f.id, f]));
+    for (const entry of Object.values(journal.films).filter(
+      (e) => e.favorite,
+    )) {
+      const m = entry.movie;
+      options.set(m.tmdb, { id: m.tmdb, title: m.t, poster: m.poster || "" });
+    }
+    show(
+      `<form id="memberForm"><h2>Edit public profile</h2><label>Display name<input name="name" required maxlength="32" value="${esc(old?.name || profile)}"></label><label>Bio<textarea name="bio" maxlength="240">${esc(old?.bio || "")}</textarea></label><b>Public favorites · up to four</b><small>Mark favorites on movie pages, then choose which ones to share. Your watchlist and diary stay private.</small>${[...options.values()].map((f) => `<label><input type="checkbox" name="pick" value="${Number(f.id)}" ${old?.favorites.some((v) => v.id === f.id) ? "checked" : ""}>${esc(f.title)}</label>`).join("")}<button class="btn primary">Save public profile</button><output></output></form>`,
+    );
+    $("#memberForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const form = e.target,
+        f = new FormData(form),
+        favorites = f.getAll("pick").map((id) => options.get(Number(id)));
+      if (favorites.length > 4) {
+        form.querySelector("output").textContent = "Choose up to four films.";
+        return;
+      }
+      const { error } = await db
+        .from("members")
+        .upsert({
+          owner: me,
+          name: f.get("name").trim(),
+          bio: f.get("bio").trim(),
+          favorites,
+        });
+      if (error) form.querySelector("output").textContent = error.message;
+      else {
+        modal.close();
+        location.hash = memberUrl(me);
+      }
+    };
+  }
+  function postCard(r, showFilm = true) {
+    return `<div class="publicPost">${showFilm ? publicFilm(r.movie, r.film_title, r.poster) : ""}<div class="postLine">${handle(r.owner, r.author)} <span>${r.rating ? "★ " + Number(r.rating) + "/10" : ""}</span><small>${new Date(r.posted).toLocaleDateString()}</small></div><p>${esc(r.body)}</p><div class="responses" data-owner="${r.owner}" data-film="${r.movie}"></div></div>`;
+  }
+  async function responses(box, expand = false) {
+    const { owner: reviewer, film } = box.dataset,
+      movie = Number(film);
+    const query = (table) =>
+      db.from(table).select("*").match({ reviewer, movie });
+    const [likes, replies] = await Promise.all([
+      get(query("hearts")),
+      get(query("replies").order("posted")),
+    ]);
+    if (!box.isConnected) return;
+    const liked = likes.some((l) => l.owner === me);
+    box.innerHTML = `<button class="heart" aria-pressed="${liked}">${liked ? "♥ Liked" : "♡ Like"} · ${likes.length}</button><button class="discuss">Comments · ${replies.length}</button><div class="thread" hidden></div>`;
+    const thread = box.querySelector(".thread");
+    const action = async (query, open) => {
+      try {
+        await get(query);
+        await responses(box, open);
+      } catch {
+        notice("Could not save. Please retry.");
+      }
+    };
+    box.querySelector(".heart").onclick = () => {
+      if (!me) return account();
+      const key = { owner: me, reviewer, movie };
+      const t = db.from("hearts");
+      action(liked ? t.delete().match(key) : t.insert(key), !thread.hidden);
+    };
+    const toggle = async () => {
+      thread.hidden = !thread.hidden;
+      if (thread.hidden) return;
+      const people = replies.length
+        ? await get(
+            db
+              .from("members")
+              .select("owner,name")
+              .in("owner", unique(replies.map((c) => c.owner))),
+          )
+        : [];
+      thread.innerHTML =
+        replies
+          .map(
+            (c) =>
+              `<div class="reply">${handle(c.owner, people.find((x) => x.owner === c.owner)?.name)}<p>${esc(c.body)}</p>${c.owner === me ? `<button data-remove="${c.id}">Delete comment</button>` : ""}</div>`,
+          )
+          .join("") +
+        `<form><input aria-label="Public comment" name="body" required maxlength="1000" placeholder="Add a public comment"><button class="btn primary">Post</button></form>`;
+      thread
+        .querySelectorAll("[data-remove]")
+        .forEach(
+          (b) =>
+            (b.onclick = () =>
+              action(
+                db.from("replies").delete().eq("id", b.dataset.remove),
+                true,
+              )),
+        );
+      thread.querySelector("form").onsubmit = (e) => {
+        e.preventDefault();
+        if (!me) return account();
+        let body = e.target.elements.body.value.trim();
+        if (body) {
+          e.target.querySelector("button").disabled = true;
+          action(
+            db.from("replies").insert({ owner: me, reviewer, movie, body }),
+            true,
+          );
+        }
+      };
+    };
+    box.querySelector(".discuss").onclick = toggle;
+    if (expand) await toggle();
+  }
+  function wire(box) {
+    box
+      .querySelectorAll(".responses")
+      .forEach((el) =>
+        responses(el).catch(() => (el.textContent = "Reactions unavailable")),
+      );
+  }
+  async function socialPage(page) {
+    const id = page.startsWith("member/") ? page.slice(7) : null;
+    const following = page === "Following";
+    main.innerHTML = `<section class="social"><div class="socialNav"><a href="#Community">Everyone</a><a href="#Following">Following</a><a href="#Members">Members</a>${me ? `<a href="${memberUrl(me)}">My profile</a>` : '<button id="join">Sign in</button>'}</div><div id="stream">Loading…</div></section>`;
+    const box = $("#stream");
+    if ($("#join")) $("#join").onclick = () => account();
+    document
+      .querySelectorAll("header nav a,.socialNav a")
+      .forEach((a) =>
+        a.classList.toggle(
+          "active",
+          a.hash === "#" + page ||
+            (a.hash === "#Community" && a.closest("header")),
+        ),
+      );
+    try {
+      if (id) {
+        const [person, posts, followers, follows] = await Promise.all([
+          member(id),
+          get(
+            db
+              .from("reviews")
+              .select("*")
+              .eq("owner", id)
+              .order("posted", { ascending: false }),
+          ),
+          get(db.from("follows").select("owner").eq("target", id)),
+          get(db.from("follows").select("target").eq("owner", id)),
+        ]);
+        const on = followers.some((f) => f.owner === me);
+        const name =
+          person?.name ||
+          posts[0]?.author ||
+          (id === me ? profile : "Member " + id.slice(0, 6));
+        box.innerHTML = `<div class="profileHero"><div class="line">${handle(id, name)}<button class="btn primary" id="follow">${id === me ? "Edit profile" : on ? "Unfollow" : "Follow"}</button></div><p>${esc(person?.bio || "")}</p><div class="postLine"><b>${posts.length} reviews</b><button id="fans">${followers.length} followers</button><button id="friends">${follows.length} following</button></div></div>${person?.favorites.length ? `<h2>Favorite films</h2><div class="showcase">${person.favorites.map((f) => publicFilm(f?.id, f?.title, f?.poster)).join("")}</div>` : ""}<h2>Public reviews</h2>${posts.map((r) => postCard(r)).join("") || "<p>No public reviews yet.</p>"}`;
+        if (!box.isConnected) return;
+        $("#follow").onclick = async () => {
+          if (!me) return account();
+          if (me === id) return profileEditor();
+          const key = { owner: me, target: id },
+            t = db.from("follows");
+          const { error } = await (on ? t.delete().match(key) : t.insert(key));
+          if (error) notice("Could not update follow.");
+          else render();
+        };
+        async function connections(ids) {
+          const names = ids.length
+            ? await get(
+                db.from("members").select("owner,name").in("owner", ids),
+              )
+            : [];
+          show(
+            "<h2>Members</h2>" +
+              (ids
+                .map((i) => handle(i, names.find((p) => p.owner === i)?.name))
+                .join("") || "No members yet."),
+          );
+        }
+        $("#fans").onclick = () => connections(followers.map((f) => f.owner));
+        $("#friends").onclick = () => connections(follows.map((f) => f.target));
+      } else if (page === "Members") {
+        box.innerHTML =
+          '<h2>Find members</h2><input type="search" aria-label="Find members" placeholder="Search public names"><div class="directory"></div>';
+        const field = box.querySelector("input");
+        field.oninput = async () => {
+          const term = field.value;
+          const list = await get(
+            db
+              .from("members")
+              .select("owner,name")
+              .ilike("name", "%" + term + "%")
+              .order("joined", { ascending: false })
+              .limit(60),
+          );
+          if (term === field.value)
+            box.querySelector(".directory").innerHTML =
+              list.map((p) => handle(p.owner, p.name)).join("") ||
+              "No public profiles yet.";
+        };
+        await field.oninput();
+      } else {
+        const ids =
+          following && me
+            ? (
+                await get(db.from("follows").select("target").eq("owner", me))
+              ).map((f) => f.target)
+            : [];
+        let q = db
+          .from("activity")
+          .select("*")
+          .order("posted", { ascending: false })
+          .limit(30);
+        const events =
+          following && !ids.length
+            ? []
+            : await get(following ? q.in("owner", ids) : q);
+        const authors = unique(events.flatMap((e) => [e.owner, e.reviewer]));
+        const [people, posts] = events.length
+          ? await Promise.all([
+              get(db.from("members").select("owner,name").in("owner", authors)),
+              get(
+                db
+                  .from("reviews")
+                  .select("*")
+                  .in("movie", unique(events.map((e) => e.movie)).concat(0))
+                  .in("owner", authors),
+              ),
+            ])
+          : [[], []];
+        const who = (id) =>
+          handle(
+            id,
+            people.find((p) => p.owner === id)?.name ||
+              posts.find((p) => p.owner === id)?.author,
+          );
+        box.innerHTML =
+          "<h2>" +
+          (following ? "Following" : "Community activity") +
+          "</h2>" +
+          (events
+            .map((e) => {
+              const r = posts.find(
+                (p) => p.movie === e.movie && p.owner === e.reviewer,
+              );
+              if (e.kind === "review" && r) return postCard(r);
+              return `<div class="publicPost"><div class="postLine">${who(e.owner)} ${{ follow: "followed", comment: "commented on a review by", like: "liked a review by" }[e.kind]} ${who(e.reviewer)}<small>${new Date(e.posted).toLocaleDateString()}</small></div>${e.comment ? `<p>${esc(e.comment)}</p>` : ""}${r ? publicFilm(r.movie, r.film_title, r.poster) : ""}</div>`;
+            })
+            .join("") ||
+            (following
+              ? "Follow members to see their activity here."
+              : "Public reviews, comments, likes and follows will appear here."));
+      }
+      if (box.isConnected) wire(box);
+    } catch {
+      box.textContent = "Community unavailable. Please refresh.";
+    }
+  }
+
   async function reviews(m) {
     const box = $("#community");
     if (!box) return;
@@ -442,12 +722,9 @@
     const mine = data.find((r) => r.owner === user?.id);
     box.innerHTML =
       `<div class="line"><h2>Community reviews</h2><button class="btn" id="publish">${user ? (mine ? "Edit public review" : "Write public review") : "Sign in to review"}</button></div>` +
-      (data
-        .map(
-          (r) =>
-            `<div class="publicPost"><b>${esc(r.author)}</b> <span>${r.rating ? "★ " + Number(r.rating) + "/10" : ""}</span> <small>${new Date(r.posted).toLocaleDateString()}</small><p>${esc(r.body)}</p></div>`,
-        )
-        .join("") || "<p>No public reviews yet.</p>");
+      (data.map((r) => postCard(r, false)).join("") ||
+        "<p>No public reviews yet.</p>");
+    wire(box);
     $("#publish").onclick = () => {
       if (!user) return account();
       show(
@@ -474,6 +751,8 @@
           db.from("reviews").upsert({
             owner: user.id,
             movie: m.tmdb,
+            film_title: m.t.slice(0, 300),
+            poster: m.poster || null,
             author: f.get("author").trim(),
             body: f.get("body").trim(),
             rating: Number(f.get("rating")) || null,
@@ -535,6 +814,10 @@
     location.reload();
   }
   const avatar = $(".avatar");
+  $("header nav").insertAdjacentHTML(
+    "beforeend",
+    '<a href="#Community">Community</a>',
+  );
   avatar.textContent = profile.slice(0, 1).toUpperCase();
   avatar.title = profile + " · Profiles and diary";
   avatar.setAttribute("aria-label", avatar.title);
@@ -970,6 +1253,13 @@
     activeFilm = null;
     document.title = "CineMatch — Movie discovery";
     observer.disconnect();
+    if (
+      !input.value.trim() &&
+      /^(Community|Members|Following|member\/[a-f0-9-]{36})$/.test(route())
+    ) {
+      socialPage(route());
+      return;
+    }
     if (!input.value.trim() && route() === "Diary") {
       diary();
       return;

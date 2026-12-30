@@ -6,6 +6,10 @@ Search movies and actors, explore new releases in India, and build a personal wa
 
 ![CineMatch desktop homepage with Interstellar and personalized picks](cinematch/screenshots/desktop.jpg)
 
+## Community
+
+[Browse activity](https://charan168.github.io/movie-recommendation-system/#Community), search members and open public profiles. Sign in and select **Public profile → Edit profile** to publish a bio and up to four favorites. Choose films using the Favorite button on movie pages first. Follows, likes, comments and published reviews are public. The Following tab filters activity to people you follow. Your diary, watchlist and unselected favorites stay private.
+
 ## Movie pages and film diary
 
 Open [Interstellar](https://charan168.github.io/movie-recommendation-system/#movie/157336) or [Hi Nanna](https://charan168.github.io/movie-recommendation-system/#movie/1068452) for a full film page. Share the link, see credits, change the watch region, and explore recommendations based on that film.

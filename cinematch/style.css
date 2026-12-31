@@ -1119,3 +1119,160 @@ nav {
     padding: 16px;
   }
 }
+.avatar {
+  background-position: center;
+  background-size: cover;
+}
+#bell {
+  position: relative;
+  padding: 5px;
+  flex: none;
+}
+#bell b:not(:empty) {
+  position: absolute;
+  right: -6px;
+  top: -4px;
+  background: var(--gold);
+  color: #17130a;
+  border: 2px solid #060608;
+  border-radius: 99px;
+  padding: 2px 5px;
+  font-size: 11px;
+}
+.memberLink i img,
+.photoEdit img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #ffffff26;
+}
+.memberLink small {
+  display: block;
+  color: #a6acbc;
+  font-size: 13px;
+  margin: 4px 0 0;
+  font-weight: 500;
+}
+.memberLink i {
+  flex: none;
+}
+.profileHero {
+  background:
+    radial-gradient(ellipse at top right, #62482755, transparent 65%),
+    linear-gradient(125deg, #222539, #131419);
+  border: 1px solid #ffffff17;
+  padding: clamp(18px, 4vw, 38px);
+}
+.profileHero .memberLink i {
+  width: 86px;
+  height: 86px;
+  box-shadow: 0 0 0 3px #f5c51899;
+}
+.profileHero p,
+.shelf,
+.alertRow {
+  overflow-wrap: anywhere;
+}
+.profileHero .postLine {
+  padding-top: 18px;
+  border-top: 1px solid #ffffff1f;
+}
+.photoEdit {
+  display: grid;
+  gap: 12px;
+}
+.photoEdit img {
+  width: 84px;
+}
+.photoEdit button,
+.share,
+#hideList,
+#seen {
+  color: var(--gold);
+  font-weight: 600;
+}
+.share {
+  margin: 24px 4% 0;
+  font-size: 15px;
+}
+#hideList {
+  margin-left: 22px;
+}
+.shelves {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 18px;
+  margin: 20px 0 36px;
+}
+.shelf {
+  display: grid;
+  gap: 8px;
+  padding: 18px;
+  background: #18191e;
+  border: 1px solid #ffffff14;
+  border-radius: 14px;
+  transition: transform 0.2s;
+}
+.shelf:hover {
+  transform: translateY(-3px);
+  border-color: #ffce22;
+}
+.shelf > div {
+  display: flex;
+  margin-bottom: 7px;
+}
+.shelf img,
+.shelf i {
+  width: 26%;
+  aspect-ratio: 2/3;
+  object-fit: cover;
+  box-shadow: -6px 0 12px #0009;
+  border-radius: 6px;
+  background: #272a32;
+}
+.shelf > div > * + * {
+  margin-left: -8%;
+}
+.shelf b {
+  font-size: 19px;
+}
+.alertRow {
+  display: grid;
+  gap: 8px;
+  border-radius: 12px;
+  padding: 18px;
+  margin: 10px 0;
+  background: #16171d;
+  border-left: 3px solid transparent;
+}
+.alertRow.unread {
+  border-color: var(--gold);
+  background: #29251b;
+}
+.alertRow a:not(.memberLink) {
+  color: var(--gold);
+  margin-top: 6px;
+}
+.alertRow p {
+  white-space: pre-wrap;
+  color: #ddd;
+}
+@media (max-width: 650px) {
+  header:has(#bell) {
+    gap: 8px;
+  }
+  header:has(#bell) .logo {
+    font-size: 21px;
+  }
+  header:has(#bell) .saved {
+    font-size: 13px;
+  }
+  .socialNav {
+    flex-wrap: wrap;
+  }
+  .profileHero .memberLink i {
+    width: 64px;
+    height: 64px;
+  }
+}

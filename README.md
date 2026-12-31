@@ -8,6 +8,12 @@ Search movies and actors, explore new releases in India, and build a personal wa
 
 ## Community
 
+Choose **Edit profile** to claim a unique username (3–24 letters, digits or underscores) and upload a photo. Search by @username in Members. Public photos are cropped to a square.
+
+Add films to a list from their detail pages. Open **My diary** and publish a snapshot with a description. [Browse public lists](https://charan168.github.io/movie-recommendation-system/#Lists) or share a list link. Republish after edits or unpublish without losing the private list.
+
+The [in-app inbox](https://charan168.github.io/movie-recommendation-system/#Notifications) shows recent follows, likes and comments from others. The bell checks for unread activity every 30 seconds while the site is visible. Removed interactions disappear from the inbox.
+
 [Browse activity](https://charan168.github.io/movie-recommendation-system/#Community), search members and open public profiles. Sign in and select **Public profile → Edit profile** to publish a bio and up to four favorites. Choose films using the Favorite button on movie pages first. Follows, likes, comments and published reviews are public. The Following tab filters activity to people you follow. Your diary, watchlist and unselected favorites stay private.
 
 ## Movie pages and film diary
